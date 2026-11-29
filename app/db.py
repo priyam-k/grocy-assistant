@@ -111,13 +111,6 @@ class DB:
             self.conn.execute("SELECT * FROM conversations WHERE id=? AND user=?", (conversation_id, user)).fetchone()
         )
 
-    def latest(self, user: str, max_idle_seconds: float) -> Conversation | None:
-        row = self.conn.execute(
-            "SELECT * FROM conversations WHERE user=? AND updated_at>? ORDER BY updated_at DESC LIMIT 1",
-            (user, time.time() - max_idle_seconds),
-        ).fetchone()
-        return self._load(row)
-
     def save(self, conv: Conversation) -> None:
         conv.updated_at = time.time()
         self.conn.execute(

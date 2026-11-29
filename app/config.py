@@ -49,8 +49,6 @@ TOOLS_FILE = Path(_env("TOOLS_FILE", str(DATA_DIR / "tools.yaml")))
 
 TIMEZONE = _env("TZ", "America/New_York")
 
-# A conversation idle for longer than this is left in history and a fresh one starts.
-IDLE_HOURS = _int("IDLE_HOURS", 6)
 DAILY_MESSAGE_LIMIT = _int("DAILY_MESSAGE_LIMIT", 300)
 MAX_STEPS = _int("MAX_STEPS", 14)
 MAX_IMAGES = 8

@@ -31,7 +31,9 @@ Things worth knowing before changing it:
   old conversations drop their thinking blocks once and carry on.
 - **No deletes of master data.** The assistant can create and edit products, units, locations and
   stores, but cannot delete them.
-- A conversation idle for `IDLE_HOURS` (default 6) is left behind and a fresh one starts.
+- **Addresses.** `/` is home (the overview, and where a new chat starts); every chat has its own
+  address, `/c/<id>`, so a refresh stays on the same chat and the back button works. A chat only
+  opens for the person it belongs to.
 
 ## Configuration
 

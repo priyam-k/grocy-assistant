@@ -199,7 +199,6 @@ async def healthz():
 
 @app.get("/api/state")
 async def state(request: Request, user: User = Depends(current_user)):
-    conv = S.db.latest(user.email, config.IDLE_HOURS * 3600)
     return {
         "user": user.model_dump(),
         # Only someone who came in through Cloudflare Access has a session to end.
@@ -207,7 +206,6 @@ async def state(request: Request, user: User = Depends(current_user)):
         "stt": "live" if live_engine() else "server" if config.STT_API_KEY else "browser",
         "grocy_url": config.GROCY_PUBLIC_URL,
         "history": S.db.history(user.email),
-        "conversation": {"id": conv.id, "items": S.db.shown(conv.id), "busy": is_busy(conv.id)} if conv else None,
     }
 
 
@@ -600,7 +598,9 @@ class Versioned(StaticFiles):
         return response
 
 
+# "/" is home; "/c/<id>" is one chat. Both serve the same page, which reads the address.
 @app.get("/")
+@app.get("/c/{chat_id}")
 async def index(user: User = Depends(current_user)):
     return HTMLResponse(INDEX_HTML, headers={"Cache-Control": "no-store"})
 

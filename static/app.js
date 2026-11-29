@@ -2,10 +2,10 @@
 import { $, input, state, thread, toast } from "./core.js";
 import { RELOAD, showError } from "./render.js";
 import { loadHome } from "./widgets.js";
-import { catchUp, renderConversation } from "./net.js";
+import { catchUp } from "./net.js";
 import { autosize, refreshComposer } from "./composer.js";
 import { phone, setMenu } from "./menu.js";
-import { refreshHistory, renderHistory } from "./chats.js";
+import { refreshHistory, renderHistory, route, setUrl } from "./chats.js";
 import "./photos.js";
 import "./voice.js";
 import "./look.js";
@@ -26,10 +26,8 @@ async function boot() {
     $("me-email").textContent = data.user.email.endsWith("@local") ? "Not signed in" : data.user.email;
     if (data.grocy_url) { $("grocy-link").href = data.grocy_url; $("grocy-link").hidden = false; }
     if (data.logout_url) { $("sign-out").dataset.url = data.logout_url; $("sign-out").hidden = false; }
-    if (data.conversation && data.conversation.items.length) renderConversation(data.conversation);
     renderHistory(data.history || []);
-    if (data.conversation && data.conversation.busy) catchUp();
-    loadHome();
+    await route();  // the chat named in the address, or home
   } catch {
     showError("I couldn't load.", RELOAD);
   }
@@ -47,9 +45,11 @@ document.addEventListener("visibilitychange", async () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   const away = hiddenAt ? Date.now() - hiddenAt : 0;
   if (state.busy || away < 5 * 60e3) return;
-  if (away > 6 * 3600e3 && !input.value.trim() && !state.images.length) { location.reload(); return; }
+  if (away > 6 * 3600e3 && !input.value.trim() && !state.images.length) { location.href = "/"; return; }
   refreshHistory();
   if (state.conversation) catchUp(); else loadHome();
 });
+// Back and forward. Mid-reply the page stays on the chat that is being answered.
+window.addEventListener("popstate", () => { if (state.busy) setUrl(state.conversation); else route(); });
 window.addEventListener("online", () => { if (state.conversation && thread.querySelector(".msg.error")) { thread.querySelectorAll(".msg.error").forEach((n) => n.remove()); catchUp(); } });
 window.addEventListener("offline", () => toast("You're offline. I'll be here when the internet is back.", 5000));

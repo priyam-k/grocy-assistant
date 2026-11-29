@@ -5,7 +5,7 @@ import { refreshWidgets } from "./widgets.js";
 import { renderPreviews } from "./photos.js";
 import { afterTurn } from "./voice.js";
 import { autosize, refreshComposer } from "./composer.js";
-import { clearThread, refreshHistory } from "./chats.js";
+import { clearThread, refreshHistory, setUrl } from "./chats.js";
 
 async function readEvents(response) {
   const reader = response.body.getReader();
@@ -27,6 +27,7 @@ async function readEvents(response) {
 function onEvent(e) {
   if (e.type === "start") {
     state.conversation = e.conversation_id;
+    setUrl(e.conversation_id);  // a chat started from home gets its own address
   } else if (e.type === "text") {
     setActivity(null);
     if (!state.liveBubble) { state.liveBubble = showAssistant(""); state.liveBubble.raw = ""; }

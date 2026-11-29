@@ -94,6 +94,7 @@ async function deleteChat(chat) {
   } catch (err) { toast(err.message || "I couldn't delete that chat."); return; }
   state.history = state.history.filter((c) => c.id !== chat.id);
   if (chat.id === state.conversation && !state.busy) {
+    setUrl(null, true);
     state.conversation = null;
     clearThread();
     $("welcome").hidden = false;
@@ -110,7 +111,22 @@ export async function refreshHistory() {
   } catch { /* the list is a convenience; keep the old one */ }
 }
 
-async function openConversation(id) {
+// Every chat has its own address, /c/<id>; home is /. Refreshing therefore stays where you
+// are, and the back button moves between the chats you looked at.
+export function setUrl(id, replace) {
+  const url = id ? `/c/${id}` : "/";
+  if (location.pathname !== url) history[replace ? "replaceState" : "pushState"](null, "", url);
+}
+
+// Show what the address says: a chat, or home.
+export async function route() {
+  const id = location.pathname.match(/^\/c\/(\w+)$/)?.[1];
+  if (!id) newChat(true);
+  else if (id !== state.conversation) await openConversation(id, true);
+}
+
+// fromUrl: the address already names this chat, so it is not added to the history again.
+async function openConversation(id, fromUrl) {
   if (state.busy) return;
   setMenu(false);
   try {
@@ -119,15 +135,18 @@ async function openConversation(id) {
     const chat = await r.json();
     renderConversation(chat);
     renderHistory(state.history);
+    if (!fromUrl) setUrl(id);
     if (chat.busy) catchUp();
   } catch {
     toast("I couldn't open that chat.");
+    if (fromUrl) { setUrl(null, true); newChat(true); }  // deleted, or someone else's
   }
 }
 
-function newChat() {
+function newChat(fromUrl) {
   if (state.busy) return;
   setMenu(false);
+  if (!fromUrl) setUrl(null);
   state.conversation = null;
   clearThread();
   $("welcome").hidden = false;
@@ -137,10 +156,10 @@ function newChat() {
   loadHome();
   if (!phone.matches) input.focus();
 }
-$("new-chat").addEventListener("click", newChat);
-$("new-top").addEventListener("click", newChat);
-$("home-link").addEventListener("click", newChat);  // the Pantry name and icon lead home
-$("home-top").addEventListener("click", newChat);
+$("new-chat").addEventListener("click", () => newChat());
+$("new-top").addEventListener("click", () => newChat());
+$("home-link").addEventListener("click", () => newChat());  // the Pantry name and icon lead home
+$("home-top").addEventListener("click", () => newChat());
 document.querySelector(".quick").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
