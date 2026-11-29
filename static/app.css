@@ -255,15 +255,25 @@ footer { position: relative; padding: 0 max(12px, calc((100% - var(--col) - 16px
 .preview img { width: 60px; height: 78px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; }
 .preview button { position: absolute; top: -5px; right: -5px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1; text-align: center; }
 .composer-row { gap: 6px; }
-#wave { width: 120px; height: 28px; margin-right: 4px; }
+#wave { flex: 1; min-width: 0; height: 32px; margin: 0 8px; }
+.rec-btn { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); }
+.rec-btn:hover, .rec-btn:active { background: var(--line); }
+.rec-btn svg { stroke-width: 2; }
+#rec-cancel { margin-right: auto; }
+#composer.listening .grow { display: none; }
 .square-btn { width: 44px; height: 44px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); }
 .square-btn:hover, .square-btn:active { background: var(--line); }
 .square-btn svg { stroke-width: 2; }
 #live { padding: 10px 8px 4px; max-height: 160px; overflow-y: auto; line-height: 1.45; min-height: calc(1.45em + 14px); overflow-wrap: anywhere; }
 #live:empty::before { content: attr(data-hint); color: var(--muted); font-style: italic; }
-#live .interim { color: var(--muted); }
+/* Words fade in one after another as they are recognised, with a caret after the last one. */
+#live .word { animation: word-in .45s ease-out both; }
+@keyframes word-in { from { opacity: 0; filter: blur(3px); } }
+#live:not(:empty)::after { content: ""; display: inline-block; width: 2px; height: 1.05em; vertical-align: -.16em; border-radius: 1px; background: var(--muted); animation: caret 1.1s steps(2, jump-none) infinite; }
+@keyframes caret { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #live .word, #live:not(:empty)::after { animation: none; } }
 #composer.listening { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
-#composer.finishing .square-btn, #composer.finishing #wave { opacity: .4; pointer-events: none; }
+#composer.finishing .rec-btn, #composer.finishing #rec-send, #composer.finishing #wave { opacity: .4; pointer-events: none; }
 #jump {
   position: absolute; left: 50%; top: -52px; transform: translateX(-50%);
   width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;

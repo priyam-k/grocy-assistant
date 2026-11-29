@@ -1,6 +1,6 @@
-// Listening happens inside the message box: words appear as they are recognised, a small
-// meter shows the microphone level, ✓ keeps the words in the box (ready to send) and ✕
-// throws the recording away.
+// Listening happens inside the message box: words fade in as they are recognised and a row
+// underneath shows the microphone level between three buttons: ✕ throws the recording away,
+// ■ stops and keeps the words in the box to check, ↑ stops and sends them.
 // The microphone is opened when the mic button is tapped and fully released (tracks
 // stopped, audio context closed) the moment listening ends, whatever the reason.
 //
@@ -33,18 +33,25 @@ function setListening(on, hint) {
   input.hidden = on;
   live.dataset.hint = hint || "Listening…";
   $("wave").hidden = !on || voice.engine === "browser";
-  $("rec-cancel").hidden = $("rec-done").hidden = !on;
+  $("rec-cancel").hidden = $("rec-done").hidden = $("rec-send").hidden = !on;
   $("photo").hidden = on;
   if (on) showWords(); else live.replaceChildren();
   refreshComposer();
 }
 
-// Settled words in normal ink, words still being worked out in grey.
+// One element per word. Words already on screen stay put; only new or changed ones are added,
+// each fading in a moment after the one before, so text rolls in instead of jumping.
 function showWords() {
-  const live = $("live"), settled = joinText(voice.base, voice.finalText);
-  live.replaceChildren();
-  if (settled) live.append(el("span", null, settled + " "));
-  if (voice.interim) live.append(el("span", "interim", voice.interim));
+  const live = $("live");
+  const words = joinText(joinText(voice.base, voice.finalText), voice.interim).split(/\s+/).filter(Boolean);
+  let keep = 0;
+  while (keep < live.children.length && keep < words.length && live.children[keep].textContent === words[keep] + " ") keep++;
+  while (live.children.length > keep) live.lastChild.remove();
+  words.slice(keep).forEach((word, i) => {
+    const span = el("span", "word", word + " ");
+    span.style.animationDelay = Math.min(i, 8) * 45 + "ms";
+    live.append(span);
+  });
   live.scrollTop = live.scrollHeight;
 }
 
@@ -62,7 +69,7 @@ async function startListening() {
   Object.assign(voice, {
     engine: state.stt, finishing: false, ready: false, base: input.value, finalText: "", interim: "",
     heard: false, gotAudio: false, started: performance.now(), lastSound: performance.now(),
-    levels: new Array(24).fill(0), chunks: [], level: 0, queue: [], ws: null,
+    levels: [], chunks: [], level: 0, queue: [], ws: null,
   });
   if (voice.engine === "browser") return startBrowserRecognition();
 
@@ -146,7 +153,6 @@ function openSocket() {
   ws.onopen = () => {
     for (const chunk of voice.queue) ws.send(chunk);
     voice.queue = [];
-    voice.onWsOpen?.();
   };
   ws.onmessage = (e) => {
     if (voice.ws !== ws) return;
@@ -161,8 +167,6 @@ function openSocket() {
   ws.onerror = () => reportVoice("websocket", "connection error");
   ws.onclose = () => {
     if (voice.ws !== ws) return;
-    voice.onWsOpen?.();
-    voice.onWsClose?.();
     // Dropped while still listening: keep what was heard instead of pretending to listen.
     if (voice.active && !voice.finishing) finishListening(false);
   };
@@ -193,22 +197,29 @@ function onAudio(samples) {
 }
 
 function drawMeter() {
+  // The last few seconds of sound, newest on the right: a bar when there was sound, a dot when not.
   const canvas = $("wave"), g = canvas.getContext("2d");
-  const color = getComputedStyle(document.documentElement).getPropertyValue("--muted");
+  const style = getComputedStyle(document.documentElement);
+  const ink = style.getPropertyValue("--ink"), quiet = style.getPropertyValue("--muted");
+  const BAR = 3.5, PITCH = 7;  // CSS pixels: bar thickness, and bar plus gap
   let lastPush = 0;
   const tick = (now) => {
     if (!voice.active || voice.finishing) return;
-    if (now - lastPush > 70) { voice.levels.push(Math.min(1, (voice.level || 0) * 9)); voice.levels.shift(); lastPush = now; }
-    g.clearRect(0, 0, canvas.width, canvas.height);
-    g.fillStyle = color;
-    const step = canvas.width / voice.levels.length;
-    voice.levels.forEach((level, i) => {
-      const h = Math.max(4, level * canvas.height), w = 4;
+    if (now - lastPush > 80) { voice.levels.push(Math.min(1, (voice.level || 0) * 9)); if (voice.levels.length > 300) voice.levels.shift(); lastPush = now; }
+    const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const count = Math.floor(w / PITCH), left = (w - count * PITCH + PITCH - BAR) / 2;
+    for (let i = 0; i < count; i++) {
+      const level = voice.levels[voice.levels.length - count + i] || 0;
+      const loud = level > 0.07, size = loud ? Math.max(BAR * 2, level * h) : BAR;
+      g.fillStyle = loud ? ink : quiet;
       g.beginPath();
-      if (g.roundRect) g.roundRect(i * step + (step - w) / 2, (canvas.height - h) / 2, w, h, 2);
-      else g.rect(i * step + (step - w) / 2, (canvas.height - h) / 2, w, h);
+      if (g.roundRect) g.roundRect(left + i * PITCH, (h - size) / 2, BAR, size, BAR / 2);
+      else g.rect(left + i * PITCH, (h - size) / 2, BAR, size);
       g.fill();
-    });
+    }
     const idle = performance.now() - voice.lastSound;
     // Never leave the microphone open on a silent room.
     if (!voice.gotAudio && performance.now() - voice.started > 4000) { reportVoice("no-audio", voice.ctx ? voice.ctx.state : "no context"); cancelListening(); toast("The microphone isn't sending sound. Please try again."); return; }
@@ -240,8 +251,8 @@ export function cancelListening() {
   setListening(false);
 }
 
-// ✓ and a long silence both end here with send=false: the words stay in the box to be
-// checked, fixed if needed, and sent with the send button.
+// ■ and a long silence end here with send=false: the words stay in the box to be checked,
+// fixed if needed, and sent with the send button. ↑ ends here with send=true.
 export async function finishListening(send) {
   if (!voice.active || voice.finishing) return;
   if (!voice.ready && !voice.recognition) return cancelListening();
@@ -252,15 +263,27 @@ export async function finishListening(send) {
   let text = "";
   if (voice.engine === "live") {
     releaseMic();
-    const ws = voice.ws;
-    if (ws && ws.readyState === WebSocket.CONNECTING) await new Promise((done) => { voice.onWsOpen = done; setTimeout(done, 2000); });
+    const ws = voice.ws, base = voice.base, quick = joinText(voice.finalText, voice.interim);
+    // Stop: what has been heard so far goes into the box at once. The last word or two are
+    // still being settled; they are swapped in below unless the text was edited meanwhile.
+    if (!send) { place(joinText(base, quick)); if (quick) state.dictated = true; }  // sending it counts as a spoken message
+    const shown = input.value;
+    const wait = (event) => new Promise((done) => { ws.addEventListener(event, done, { once: true }); setTimeout(done, 2500); });
+    if (ws && ws.readyState === WebSocket.CONNECTING) await wait("open");
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send("stop");  // the last words arrive, then the server closes the socket
-      await new Promise((done) => { voice.onWsClose = done; setTimeout(done, 2000); });
+      await wait("close");
     }
-    voice.ws = null; voice.onWsClose = voice.onWsOpen = null;
+    if (voice.ws !== ws) { ws?.close(); return; }  // listening was started again meanwhile
+    voice.ws = null;
     ws?.close();
     text = joinText(voice.finalText, voice.interim);
+    if (!send) {
+      if (!text.trim()) { toast("I didn't catch that."); return; }
+      state.dictated = true;
+      if (input.value === shown && !state.busy) { input.value = joinText(base, text); autosize(); refreshComposer(); }
+      return;
+    }
   } else {
     const recorder = voice.recorder;
     const blob = await new Promise((done) => {
@@ -287,14 +310,21 @@ export async function finishListening(send) {
   deliver(text, send);
 }
 
+// Leave listening with this text in the message box. The box is measured only once it is
+// visible again; measuring it while hidden left it one squashed line tall.
+function place(value) {
+  input.value = value;
+  setListening(false);
+  autosize();
+  if (!phone.matches) input.focus();
+}
+
 function deliver(text, send) {
   const spokenOnly = !voice.base.trim();
-  input.value = joinText(voice.base, text);
-  autosize();
-  setListening(false);
+  place(joinText(voice.base, text));
   if (!text.trim()) { toast("I didn't catch that."); return; }
-  state.dictated = true;  // sending this counts as a spoken message
-  if (!send) { if (!phone.matches) input.focus(); return; }
+  state.dictated = true;
+  if (!send) return;
   if (spokenOnly) heard(text); else send_(input.value);
 }
 const send_ = (text) => send(text, { voice: true });
@@ -352,6 +382,7 @@ window.addEventListener("pagehide", cancelListening);
 
 $("mic").addEventListener("click", startListening);
 $("rec-done").addEventListener("click", () => { buzz(); finishListening(false); });
+$("rec-send").addEventListener("click", () => finishListening(true));
 $("rec-cancel").addEventListener("click", cancelListening);
 $("speak-toggle").addEventListener("click", () => {
   state.speak = !state.speak;

@@ -49,7 +49,8 @@ Voice has four engines, picked by which key is set (the first one set wins):
   handles Hindi and English in one sentence. Product names are sent as key terms.
 - `STT_API_KEY`: any OpenAI-compatible `/audio/transcriptions` endpoint. Words appear after ✓.
 
-✓ ends listening and leaves the words in the message box; nothing is sent until the send button is tapped.
+While listening, words fade into the message box and the row underneath shows the sound level
+between three buttons: ✕ discards, ■ stops and leaves the words in the box to check, ↑ stops and sends.
 - Neither: the phone's built-in speech recognition.
 
 The microphone is opened on tap and released as soon as listening ends, including when the page is

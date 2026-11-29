@@ -101,12 +101,15 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
         </button>
         <span class="grow"></span>
-        <canvas id="wave" width="240" height="56" hidden></canvas>
-        <button id="rec-cancel" class="square-btn" type="button" aria-label="Cancel" hidden>
+        <button id="rec-cancel" class="rec-btn" type="button" aria-label="Cancel" title="Cancel" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
-        <button id="rec-done" class="square-btn" type="button" aria-label="Done" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        <canvas id="wave" hidden></canvas>
+        <button id="rec-done" class="rec-btn" type="button" aria-label="Stop and keep the words" title="Stop" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.5" style="fill: currentColor; stroke: none"/></svg>
+        </button>
+        <button id="rec-send" class="round-btn" type="button" aria-label="Stop and send" title="Send" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
         </button>
         <button id="mic" class="round-btn" type="button" aria-label="Talk">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
