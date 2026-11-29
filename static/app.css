@@ -250,6 +250,12 @@ footer { position: relative; padding: 0 max(12px, calc((100% - var(--col) - 16px
 .round-btn:active { transform: scale(.94); }
 .round-btn svg { stroke-width: 2; }
 .round-btn.quiet { background: var(--surface-2); color: var(--ink); }
+/* Waiting for the last dictated words: a small spinning ring in place of the icon. */
+.round-btn.working { pointer-events: none; }
+.round-btn.working svg { display: none; }
+.round-btn.working::after { content: ""; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#composer.settling #live::after { display: none; }
 #previews { display: flex; gap: 8px; padding: 6px 6px 2px; overflow-x: auto; }
 #previews:empty { display: none; }
 .preview { position: relative; flex: none; }

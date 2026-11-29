@@ -2,7 +2,7 @@
 import { $, input, scrollDown, state, thread } from "./core.js";
 import { send } from "./net.js";
 import { addFiles } from "./photos.js";
-import { cancelListening, canTalk, finishListening, heard, voice } from "./voice.js";
+import { cancelListening, canTalk, finishListening, heard, sendWhenSettled, voice } from "./voice.js";
 import { setMenu } from "./menu.js";
 
 export function autosize() {
@@ -13,11 +13,14 @@ export function autosize() {
 export function refreshComposer() {
   const hasContent = input.value.trim() || state.images.length;
   const talk = canTalk();
-  $("send").hidden = voice.active || (!hasContent && talk);
+  // While the last dictated words are still arriving (voice.settling) the normal row is back.
+  const listening = voice.active && !voice.settling;
+  $("send").hidden = listening || (!hasContent && talk && !voice.settling);
   // With something already in the box the mic stays, next to send: dictation adds to the text.
-  $("mic").hidden = voice.active || !talk;
-  $("mic").classList.toggle("quiet", !!hasContent);
-  $("send").disabled = $("mic").disabled = state.busy;
+  $("mic").hidden = listening || !talk;
+  $("mic").classList.toggle("quiet", !!hasContent || !!voice.settling);
+  $("send").disabled = state.busy;
+  $("mic").disabled = state.busy || !!voice.settling;
 }
 
 input.addEventListener("input", () => { autosize(); refreshComposer(); if (!input.value.trim()) state.dictated = false; });
@@ -26,6 +29,7 @@ input.addEventListener("keydown", (e) => {
 });
 // Dictated text goes out as a spoken message (a short "yes"/"no" answers a waiting card).
 function submit() {
+  if (voice.settling) return sendWhenSettled();
   if (voice.active || state.busy) return;
   const spoken = state.dictated && !state.images.length;
   state.dictated = false;

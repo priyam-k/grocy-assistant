@@ -6,7 +6,7 @@
 //
 // Three engines, picked by the server: "live" streams audio and shows live words;
 // "server" records and transcribes after ✓; "browser" uses the phone's own recognition.
-import { $, buzz, el, input, state, toast } from "./core.js";
+import { $, buzz, el, input, sleep, state, toast } from "./core.js";
 import { showUser } from "./render.js";
 import { confirmCard, send } from "./net.js";
 import { autosize, refreshComposer } from "./composer.js";
@@ -26,9 +26,12 @@ function joinText(a, b) {
 
 function setListening(on, hint) {
   voice.active = on;
+  voice.settling = false;
   const live = $("live");
   $("composer").classList.toggle("listening", on);
-  $("composer").classList.remove("finishing");
+  $("composer").classList.remove("finishing", "settling");
+  $("mic").classList.remove("working");
+  $("send").classList.remove("working");
   live.hidden = !on;
   input.hidden = on;
   live.dataset.hint = hint || "Listening…";
@@ -37,6 +40,27 @@ function setListening(on, hint) {
   $("photo").hidden = on;
   if (on) showWords(); else live.replaceChildren();
   refreshComposer();
+}
+
+// The microphone is off but the last word or two are still being worked out. The normal row
+// comes back with a spinner on the button that is waiting (send if the words go out as soon
+// as they are complete, otherwise the mic), while the words keep fading in above.
+function setSettling(send) {
+  voice.settling = true;
+  voice.sendAfter = send;
+  $("composer").classList.remove("listening", "finishing");
+  $("composer").classList.add("settling");
+  $("wave").hidden = $("rec-cancel").hidden = $("rec-done").hidden = $("rec-send").hidden = true;
+  $("photo").hidden = false;
+  refreshComposer();
+  $(send ? "send" : "mic").classList.add("working");
+}
+
+// Send tapped while the last words are still arriving: send once they are in.
+export function sendWhenSettled() {
+  voice.sendAfter = true;
+  $("mic").classList.remove("working");
+  $("send").classList.add("working");
 }
 
 // One element per word. Words already on screen stay put; only new or changed ones are added,
@@ -263,27 +287,23 @@ export async function finishListening(send) {
   let text = "";
   if (voice.engine === "live") {
     releaseMic();
-    const ws = voice.ws, base = voice.base, quick = joinText(voice.finalText, voice.interim);
-    // Stop: what has been heard so far goes into the box at once. The last word or two are
-    // still being settled; they are swapped in below unless the text was edited meanwhile.
-    if (!send) { place(joinText(base, quick)); if (quick) state.dictated = true; }  // sending it counts as a spoken message
-    const shown = input.value;
+    const ws = voice.ws, quick = joinText(voice.finalText, voice.interim);
+    setSettling(send);
     const wait = (event) => new Promise((done) => { ws.addEventListener(event, done, { once: true }); setTimeout(done, 2500); });
     if (ws && ws.readyState === WebSocket.CONNECTING) await wait("open");
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send("stop");  // the last words arrive, then the server closes the socket
       await wait("close");
     }
-    if (voice.ws !== ws) { ws?.close(); return; }  // listening was started again meanwhile
+    if (voice.ws !== ws || !voice.settling) { ws?.close(); return; }  // cancelled meanwhile
     voice.ws = null;
     ws?.close();
     text = joinText(voice.finalText, voice.interim);
-    if (!send) {
-      if (!text.trim()) { toast("I didn't catch that."); return; }
-      state.dictated = true;
-      if (input.value === shown && !state.busy) { input.value = joinText(base, text); autosize(); refreshComposer(); }
-      return;
+    if (text !== quick) {  // let the late words finish fading in before the box takes over
+      await sleep(450);
+      if (!voice.settling) return;
     }
+    send = voice.sendAfter;
   } else {
     const recorder = voice.recorder;
     const blob = await new Promise((done) => {
