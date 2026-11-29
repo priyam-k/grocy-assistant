@@ -249,6 +249,7 @@ footer { position: relative; padding: 0 max(12px, calc((100% - var(--col) - 16px
 .round-btn { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
 .round-btn:active { transform: scale(.94); }
 .round-btn svg { stroke-width: 2; }
+.round-btn.quiet { background: var(--surface-2); color: var(--ink); }
 #previews { display: flex; gap: 8px; padding: 6px 6px 2px; overflow-x: auto; }
 #previews:empty { display: none; }
 .preview { position: relative; flex: none; }

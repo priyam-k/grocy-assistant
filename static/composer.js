@@ -14,7 +14,9 @@ export function refreshComposer() {
   const hasContent = input.value.trim() || state.images.length;
   const talk = canTalk();
   $("send").hidden = voice.active || (!hasContent && talk);
-  $("mic").hidden = voice.active || !!hasContent || !talk;
+  // With something already in the box the mic stays, next to send: dictation adds to the text.
+  $("mic").hidden = voice.active || !talk;
+  $("mic").classList.toggle("quiet", !!hasContent);
   $("send").disabled = $("mic").disabled = state.busy;
 }
 
