@@ -7,12 +7,18 @@ updates a self-hosted [Grocy](https://grocy.info) for them.
 
 - `app/main.py`: FastAPI. Serves the page and streams each assistant turn over SSE.
 - `app/agent.py`: manual tool-use loop on the Anthropic Messages API (streaming, prompt caching).
-- `app/tools.py`: the tools, thin wrappers over Grocy's REST API.
+- `app/tools/`: the tools, thin wrappers over Grocy's REST API, one module per area (`products`,
+  `stock`, `shopping`, `recipes`, `household`, `widgets`) on top of `base.py`. A tool is a `Tool(...)`
+  entry in its area's `TOOLS` list plus methods on that area's class: `r_<name>` for a read, or
+  `p_<name>` (plan) and the `x_<op>` its actions name (execute).
+- `app/extras.py`: tools read from `data/tools.yaml` (see "Adding your own tools").
 - `app/grocy_guide.md`: reference text about Grocy's own features, returned by the `grocy_help`
   tool so the assistant can answer "can Grocy do X" and "where do I find Y".
 - `app/grocy.py`: Grocy client and a cached copy of products, units, locations and stores.
 - `app/db.py`: SQLite in `data/` for conversations, what the UI shows, and usage counts.
-- `static/`: plain HTML/CSS/JS, no build step.
+- `static/`: plain HTML/CSS/JS, no build step. The script is split into browser modules: `app.js`
+  starts the page and imports `core`, `render`, `widgets`, `net`, `photos`, `voice`, `composer`,
+  `menu`, `chats` and `look`.
 
 Things worth knowing before changing it:
 
@@ -47,7 +53,7 @@ hidden or the phone is locked.
 
 ## Adding your own tools
 
-The Grocy tools live in `app/tools.py` because they carry logic (finding the right product,
+The Grocy tools live in `app/tools/` because they carry logic (finding the right product,
 converting units, building confirmation cards). Anything that is one HTTP call to another service
 needs no code: copy `tools.example.yaml` to `data/tools.yaml`, describe the call (name, description,
 method, url, parameters) and restart the container. The assistant then uses the tool whenever its

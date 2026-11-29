@@ -39,10 +39,11 @@ IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "i
 TZ = ZoneInfo(config.TIMEZONE)
 
 # Cloudflare and phones cache .js and .css for hours regardless of our headers. Every asset
-# address therefore carries a hash of the static folder, so a deploy changes the address and
-# nobody can end up with a new page running an old script.
+# address therefore carries a hash of the static folder (/static/v-<hash>/app.js), so a deploy
+# changes the address and nobody can end up with a new page running an old script. The hash is
+# in the path, not the query, so the script modules that app.js imports ("./voice.js") get it too.
 VERSION = hashlib.sha1(b"".join(f.read_bytes() for f in sorted(STATIC.iterdir()) if f.is_file())).hexdigest()[:10]
-INDEX_HTML = re.sub(r'(/static/[\w.-]+)"', rf'\1?v={VERSION}"', (STATIC / "index.html").read_text())
+INDEX_HTML = re.sub(r'/static/([\w.-]+)"', rf'/static/v-{VERSION}/\1"', (STATIC / "index.html").read_text())
 
 
 class State:
@@ -515,11 +516,11 @@ async def usage(user: User = Depends(current_user)):
 
 
 class Versioned(StaticFiles):
-    """Addresses with ?v= never change content, so they may be cached forever; others not at all."""
+    """Addresses under /static/v-<hash>/ never change content, so they may be cached forever; others not at all."""
 
     async def get_response(self, path, scope):
+        path, versioned = re.subn(r"^v-\w+[/\\]", "", path)
         response = await super().get_response(path, scope)
-        versioned = b"v=" in scope.get("query_string", b"")
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if versioned else "no-store"
         return response
 
