@@ -4,7 +4,7 @@
 // The microphone is opened when the mic button is tapped and fully released (tracks
 // stopped, audio context closed) the moment listening ends, whatever the reason.
 //
-// Three engines, picked by the server: "deepgram" streams audio and shows live words;
+// Three engines, picked by the server: "live" streams audio and shows live words;
 // "server" records and transcribes after ✓; "browser" uses the phone's own recognition.
 import { $, buzz, el, input, state, toast } from "./core.js";
 import { showUser } from "./render.js";
@@ -99,7 +99,7 @@ async function startListening() {
 
   // The connection opens while audio is being set up. Anything said before it is ready
   // waits in voice.queue, so the first words are not lost.
-  if (voice.engine === "deepgram") openSocket();
+  if (voice.engine === "live") openSocket();
 
   try {
     await within(ctx.resume(), 1500);
@@ -127,7 +127,7 @@ async function startListening() {
     return;
   }
 
-  if (voice.engine !== "deepgram") {
+  if (voice.engine !== "live") {
     const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
     voice.recorder = new MediaRecorder(voice.stream, type ? { mimeType: type } : undefined);
     voice.recorder.ondataavailable = (e) => e.data.size && voice.chunks.push(e.data);
@@ -152,7 +152,8 @@ function openSocket() {
     if (voice.ws !== ws) return;
     const data = JSON.parse(e.data);
     if (data.error) { cancelListening(); toast(data.error); return; }
-    if (data.final) { voice.finalText = joinText(voice.finalText, data.text); voice.interim = ""; }
+    if (data.heard !== undefined) { voice.finalText = data.heard; voice.interim = data.interim; }  // everything so far
+    else if (data.final) { voice.finalText = joinText(voice.finalText, data.text); voice.interim = ""; }
     else voice.interim = data.text;
     voice.heard = true;
     if (voice.active) showWords();
@@ -174,7 +175,7 @@ function onAudio(samples) {
   for (const v of samples) sum += v * v;
   const rms = Math.sqrt(sum / samples.length);
   const now = performance.now();
-  if (rms > 0.02) { voice.lastSound = now; if (voice.engine !== "deepgram" && now - voice.started > 250) voice.heard = true; }
+  if (rms > 0.02) { voice.lastSound = now; if (voice.engine !== "live" && now - voice.started > 250) voice.heard = true; }
   voice.level = Math.max(rms, (voice.level || 0) * 0.6);
   const ws = voice.ws;
   if (!ws || ws.readyState > WebSocket.OPEN || voice.finishing) return;
@@ -249,7 +250,7 @@ export async function finishListening(send) {
   if (send) buzz();
   if (voice.recognition) { voice.sendAfter = send; voice.recognition.stop(); return; }
   let text = "";
-  if (voice.engine === "deepgram") {
+  if (voice.engine === "live") {
     releaseMic();
     const ws = voice.ws;
     if (ws && ws.readyState === WebSocket.CONNECTING) await new Promise((done) => { voice.onWsOpen = done; setTimeout(done, 2000); });

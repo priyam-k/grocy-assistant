@@ -38,7 +38,11 @@ Things worth knowing before changing it:
 Copy `.env.example` to `.env` and fill in `ANTHROPIC_API_KEY` and `GROCY_API_KEY` (Grocy: wrench
 menu, Manage API keys).
 
-Voice has three engines, picked by which key is set:
+Voice has four engines, picked by which key is set (the first one set wins):
+
+- `SONIOX_API_KEY`: live transcription through Soniox (`stt-rt-v6`), relayed the same way as
+  Deepgram below. `SONIOX_LANGUAGES=en,hi` says which languages to expect; they can be mixed in
+  one sentence. Product names are sent as context terms.
 
 - `DEEPGRAM_API_KEY`: live transcription. The page streams 16 kHz audio over `/api/listen`, the
   server relays it to Deepgram, and words appear while the person speaks. `DEEPGRAM_LANGUAGE=multi`

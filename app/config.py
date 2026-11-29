@@ -30,6 +30,12 @@ STT_BASE_URL = _env("STT_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/"
 STT_MODEL = _env("STT_MODEL", "whisper-large-v3-turbo")
 STT_LANGUAGE = _env("STT_LANGUAGE", "en")
 
+# Soniox live transcription. Takes priority over Deepgram and STT_* when set.
+SONIOX_API_KEY = _env("SONIOX_API_KEY")
+SONIOX_MODEL = _env("SONIOX_MODEL", "stt-rt-v6")
+# Languages to expect; speech may mix them within a sentence.
+SONIOX_LANGUAGES = [c.strip() for c in _env("SONIOX_LANGUAGES", "en,hi").split(",") if c.strip()]
+
 # Deepgram live transcription (words appear while speaking). Takes priority over STT_* when set.
 DEEPGRAM_API_KEY = _env("DEEPGRAM_API_KEY")
 DEEPGRAM_MODEL = _env("DEEPGRAM_MODEL", "nova-3")

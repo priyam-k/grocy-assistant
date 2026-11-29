@@ -204,7 +204,7 @@ async def state(request: Request, user: User = Depends(current_user)):
         "user": user.model_dump(),
         # Only someone who came in through Cloudflare Access has a session to end.
         "logout_url": "/cdn-cgi/access/logout" if request.headers.get("cf-access-authenticated-user-email") else "",
-        "stt": "deepgram" if config.DEEPGRAM_API_KEY else "server" if config.STT_API_KEY else "browser",
+        "stt": "live" if live_engine() else "server" if config.STT_API_KEY else "browser",
         "grocy_url": config.GROCY_PUBLIC_URL,
         "history": S.db.history(user.email),
         "conversation": {"id": conv.id, "items": S.db.shown(conv.id), "busy": is_busy(conv.id)} if conv else None,
@@ -412,22 +412,11 @@ async def transcribe(audio: UploadFile = File(...), user: User = Depends(current
     return {"text": str(r.json().get("text", "")).strip()}
 
 
-@app.websocket("/api/listen")
-async def listen(ws: WebSocket):
-    """Live transcription: the page sends 16 kHz PCM, we relay it to Deepgram and pass the words back.
+def live_engine() -> str:
+    return "soniox" if config.SONIOX_API_KEY else "deepgram" if config.DEEPGRAM_API_KEY else ""
 
-    The Deepgram key never leaves the server. The page sends the text "stop" when the person is
-    done; Deepgram then flushes its last words and closes, which ends the relay.
-    """
-    try:
-        await identify(ws.headers)
-    except HTTPException:
-        await ws.close(code=4401)
-        return
-    if not config.DEEPGRAM_API_KEY:
-        await ws.close(code=4404)
-        return
-    await ws.accept()
+
+async def relay_deepgram(ws: WebSocket) -> None:
     base = [
         ("model", config.DEEPGRAM_MODEL), ("language", config.DEEPGRAM_LANGUAGE),
         ("encoding", "linear16"), ("sample_rate", "16000"), ("channels", "1"),
@@ -466,15 +455,101 @@ async def listen(ws: WebSocket):
                 sender.cancel()
 
     try:
+        await relay(base + terms)
+    except InvalidStatus as e:
+        if not terms or e.response.status_code != 400:
+            raise
+        log.warning("Deepgram refused the request with key terms (%s); retrying without", e.response.status_code)
+        await relay(base)
+
+
+def soniox_words(tokens: list[dict]) -> tuple[str, str]:
+    """Split one Soniox message into (newly settled text, text still being worked out).
+
+    Tokens are pieces of words that carry their own spaces. Settled ones arrive exactly once;
+    the unsettled ones are replaced by every message. <end> and <fin> are markers, not words.
+    """
+    settled = interim = ""
+    for t in tokens:
+        text = t.get("text") or ""
+        if text in ("<end>", "<fin>"):
+            continue
+        if t.get("is_final"):
+            settled += text
+        else:
+            interim += text
+    return settled, interim
+
+
+async def relay_soniox(ws: WebSocket) -> None:
+    # Product names as context, so "paneer" and "ghee" are not misheard. Soniox caps the
+    # context at about 10,000 characters; stay well under it.
+    terms: list[str] = []
+    for p in S.catalog.products.values():
+        if sum(map(len, terms)) + len(p["name"]) > 6000:
+            break
+        terms.append(p["name"])
+    start = {
+        "model": config.SONIOX_MODEL, "audio_format": "pcm_s16le", "sample_rate": 16000, "num_channels": 1,
+        "language_hints": config.SONIOX_LANGUAGES,
+        **({"context": {"terms": terms}} if terms else {}),
+    }
+    headers = {"Authorization": f"Bearer {config.SONIOX_API_KEY}"}
+    async with ws_connect("wss://stt-rt.soniox.com/transcribe-websocket", additional_headers=headers, open_timeout=8) as sx:
+        await sx.send(json.dumps(start))
+
+        async def upstream() -> None:
+            try:
+                while True:
+                    message = await ws.receive()
+                    if message["type"] == "websocket.disconnect" or message.get("text") == "stop":
+                        break
+                    if message.get("bytes"):
+                        await sx.send(message["bytes"])
+            finally:
+                await sx.send("")  # an empty text frame: settle the last words, then finish
+
+        async def downstream() -> None:
+            heard = ""
+            async for raw in sx:
+                data = json.loads(raw) if isinstance(raw, str) else {}
+                if data.get("error_code"):
+                    raise RuntimeError(f"Soniox {data.get('error_code')} {data.get('error_type', '')}: {data.get('error_message', '')}")
+                settled, interim = soniox_words(data.get("tokens") or [])
+                heard += settled
+                if settled or interim:
+                    await ws.send_json({"heard": heard.strip(), "interim": interim.strip()})
+                if data.get("finished"):
+                    break
+
+        sender = asyncio.create_task(upstream())
         try:
-            await relay(base + terms)
-        except InvalidStatus as e:
-            if not terms or e.response.status_code != 400:
-                raise
-            log.warning("Deepgram refused the request with key terms (%s); retrying without", e.response.status_code)
-            await relay(base)
+            await asyncio.wait_for(downstream(), timeout=180)
+        finally:
+            sender.cancel()
+
+
+@app.websocket("/api/listen")
+async def listen(ws: WebSocket):
+    """Live transcription: the page sends 16 kHz PCM, we relay it to Soniox or Deepgram and pass the words back.
+
+    The provider's key never leaves the server. The page sends the text "stop" when the person
+    is done; the provider then settles its last words and closes, which ends the relay.
+    """
+    try:
+        await identify(ws.headers)
+    except HTTPException:
+        await ws.close(code=4401)
+        return
+    engine = live_engine()
+    if not engine:
+        await ws.close(code=4404)
+        return
+    await ws.accept()
+    try:
+        await (relay_soniox if engine == "soniox" else relay_deepgram)(ws)
     except Exception as e:
-        log.error("Live transcription failed: %s: %s", type(e).__name__, e)
+        log.error("Live transcription (%s) failed: %s: %s", engine, type(e).__name__, e)
         try:
             await ws.send_json({"error": "I couldn't start listening. Please try again."})
         except Exception:

@@ -445,3 +445,14 @@ tools:
     assert not failed["ok"] and "404" in failed["error"]
     with pytest.raises(ToolError):
         run(box.plan("change_menu_dish", {"dish": "Rajma"}))
+
+
+def test_soniox_tokens_split_into_settled_and_unsettled_text():
+    from app.main import soniox_words
+
+    tokens = [
+        {"text": "Add", "is_final": True}, {"text": " pan", "is_final": True}, {"text": "<end>", "is_final": True},
+        {"text": "eer", "is_final": False}, {"text": " to", "is_final": False},
+    ]
+    assert soniox_words(tokens) == ("Add pan", "eer to")
+    assert soniox_words([]) == ("", "")
