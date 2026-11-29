@@ -1,0 +1,50 @@
+# Extra tools for the assistant, no code needed. Copy this file to data/tools.yaml, edit it,
+# then restart the container (docker compose restart). Each tool is one HTTP call.
+#
+#   name         lower_case_with_underscores, unique
+#   description  what it does and when to use it. The assistant decides from this text alone,
+#                so say what the service is and what comes back.
+#   method       GET (default) | POST | PUT | PATCH | DELETE
+#   url          {param} is filled from the parameters; ${NAME} from an environment variable
+#   headers      optional; keep secrets in .env and refer to them as ${NAME}
+#   params       the inputs. type is string (default), integer, number or boolean. Mark the
+#                ones that must be given with required: true. Parameters not used in the url
+#                go in the query string for GET and DELETE, and in the JSON body otherwise.
+#                For nested input, give a full JSON schema under "schema" instead.
+#   label        shown in the chat while it runs
+#   title        text on the confirmation card; {param} is filled in
+#   confirm      false = run without asking first. Default true. GET never asks,
+#                DELETE always asks.
+
+tools:
+  - name: get_menu
+    description: >
+      Read this week's dinner menu from the family menu board. Returns one entry per day
+      with its id, date and dish.
+    url: http://menu:8000/api/menu
+    label: Reading the menu
+    params:
+      week: {description: "ISO week such as 2026-W49. Leave out for the current week."}
+
+  - name: add_menu_dish
+    description: Add a dish to the family menu board on a given day.
+    method: POST
+    url: http://menu:8000/api/menu
+    headers: {Authorization: "Bearer ${MENU_API_KEY}"}
+    label: Updating the menu
+    title: "Put {dish} on the menu for {date}"
+    params:
+      date: {description: "YYYY-MM-DD", required: true}
+      dish: {required: true}
+      note: {}
+
+  - name: change_menu_dish
+    description: Change the dish or note of one menu entry. Get the id from get_menu first.
+    method: PATCH
+    url: http://menu:8000/api/menu/{entry_id}
+    headers: {Authorization: "Bearer ${MENU_API_KEY}"}
+    title: "Change menu entry {entry_id} to {dish}"
+    params:
+      entry_id: {type: integer, required: true}
+      dish: {}
+      note: {}

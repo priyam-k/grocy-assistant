@@ -696,13 +696,18 @@ def action(op: str, kind: str, title: str, detail: str, **args: Any) -> dict:
 
 
 class Toolbox:
-    def __init__(self, grocy: Grocy, catalog: Catalog, today=date.today):
+    def __init__(self, grocy: Grocy, catalog: Catalog, today=date.today, extras=None):
         self.g = grocy
         self.cat = catalog
         self.today = today
+        self.extras = extras  # app.extras.Extras: tools defined in data/tools.yaml
+        self.by_name: dict[str, Tool] = {**BY_NAME, **({t.name: t for t in extras.tools()} if extras else {})}
 
     def enabled(self) -> list[Tool]:
-        return [t for t in TOOLS if not t.feature or self.cat.feature(t.feature)]
+        return [t for t in self.by_name.values() if not t.feature or self.cat.feature(t.feature)]
+
+    def is_extra(self, name: str) -> bool:
+        return bool(self.extras) and name in self.extras.by_name
 
     # ------------------------------------------------------------ helpers
 
@@ -796,6 +801,8 @@ class Toolbox:
     # --------------------------------------------------------- read tools
 
     async def read(self, name: str, inp: dict) -> Any:
+        if self.is_extra(name):
+            return await self.extras.call(name, inp)
         await self.cat.refresh()
         return await getattr(self, f"r_{name}")(inp)
 
@@ -1318,6 +1325,8 @@ class Toolbox:
 
     async def plan(self, name: str, inp: dict) -> list[dict]:
         """Validate a write tool's input and split it into user-readable actions."""
+        if self.is_extra(name):
+            return self.extras.plan(name, inp)
         await self.cat.refresh()
         actions = await getattr(self, f"p_{name}")(inp)
         if not actions:
@@ -2052,10 +2061,15 @@ class Toolbox:
         try:
             result = await getattr(self, f"x_{act['op']}")(**act["args"])
             return {"ok": True, **result}
-        except GrocyError as e:
+        except (GrocyError, ToolError) as e:
             return {"ok": False, "error": str(e)}
         except Exception as e:  # keep one bad item from sinking the rest
             return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+    async def x_extra(self, tool: str, inp: dict) -> dict:
+        if not self.extras:
+            raise ToolError(f"The tool {tool} is no longer set up.")
+        return await self.extras.run(tool, inp)
 
     @staticmethod
     def booked(rows: Any, summary: str, **extra: Any) -> dict:

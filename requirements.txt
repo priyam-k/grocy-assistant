@@ -6,3 +6,4 @@ python-multipart>=0.0.12
 pyjwt[crypto]>=2.9
 tzdata
 websockets>=13
+pyyaml>=6

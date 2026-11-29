@@ -387,3 +387,61 @@ def test_ask_user_pauses_and_gated_calls_beside_it_are_refused(world):
     sent = client.requests[-1][-1]["content"]
     assert [b.get("tool_use_id") for b in sent[:2]] == ["t1", "t2"] and sent[1]["is_error"]
     assert world.fake.stock[1] == 2.0
+
+
+def test_tools_from_the_yaml_file_read_and_ask_before_writing(world, tmp_path, monkeypatch):
+    from app.extras import Extras
+
+    monkeypatch.setenv("MENU_KEY", "s3cret")
+    (tmp_path / "tools.yaml").write_text(
+        """
+tools:
+  - name: get_menu
+    description: Read the menu.
+    url: http://menu/api/menu
+    params: {week: {}}
+  - name: change_menu_dish
+    description: Change one entry.
+    method: PATCH
+    url: http://menu/api/menu/{entry_id}
+    headers: {Authorization: "Bearer ${MENU_KEY}"}
+    title: "Change menu entry {entry_id} to {dish}"
+    params:
+      entry_id: {type: integer, required: true}
+      dish: {}
+  - name: get_stock
+    description: Clashes with a built-in tool, so it is skipped.
+    url: http://menu/x
+  - name: broken
+    description: Uses a variable that is not set.
+    url: http://menu/${NOT_SET_ANYWHERE}
+"""
+    )
+    seen = []
+
+    def menu(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, str(request.url), request.headers.get("authorization"), request.content.decode()))
+        if request.method == "GET":
+            return httpx.Response(200, json=[{"id": 4, "dish": "Dal"}])
+        return httpx.Response(200, json={"ok": True}) if request.url.path.endswith("/4") else httpx.Response(404, text="no such entry")
+
+    extras = Extras(tmp_path / "tools.yaml", httpx.AsyncClient(transport=httpx.MockTransport(menu)))
+    box = Toolbox(world.grocy, world.catalog, extras=extras)
+    assert set(extras.by_name) == {"get_menu", "change_menu_dish"}
+    assert box.by_name["get_menu"].kind == "read" and box.by_name["change_menu_dish"].kind == "gated"
+    assert box.by_name["get_stock"].label != "Working"  # the built-in one won
+    assert {"get_menu", "change_menu_dish"} <= {t.name for t in box.enabled()}
+
+    assert run(box.read("get_menu", {"week": "2026-W49"})) == [{"id": 4, "dish": "Dal"}]
+    assert seen[-1][:2] == ("GET", "http://menu/api/menu?week=2026-W49")
+
+    [act] = run(box.plan("change_menu_dish", {"entry_id": 4, "dish": "Rajma"}))
+    assert act["title"] == "Change menu entry 4 to Rajma" and len(seen) == 1  # nothing sent yet
+    result = run(box.execute(act))
+    assert result["ok"] and seen[-1] == ("PATCH", "http://menu/api/menu/4", "Bearer s3cret", '{"dish":"Rajma"}')
+
+    [act] = run(box.plan("change_menu_dish", {"entry_id": 9, "dish": "Rajma"}))
+    failed = run(box.execute(act))
+    assert not failed["ok"] and "404" in failed["error"]
+    with pytest.raises(ToolError):
+        run(box.plan("change_menu_dish", {"dish": "Rajma"}))

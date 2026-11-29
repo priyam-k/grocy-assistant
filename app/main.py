@@ -28,6 +28,7 @@ from . import config
 from .agent import Agent, Emit
 from .db import DB, Conversation
 from .grocy import Catalog, Grocy, GrocyError, actor_email, actor_key
+from .extras import Extras
 from .tools import Toolbox, ToolError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -63,7 +64,7 @@ S = State()
 async def lifespan(app: FastAPI):
     S.grocy = Grocy(config.GROCY_URL, config.GROCY_API_KEY)
     S.catalog = Catalog(S.grocy)
-    S.toolbox = Toolbox(S.grocy, S.catalog, today=lambda: datetime.now(TZ).date())
+    S.toolbox = Toolbox(S.grocy, S.catalog, today=lambda: datetime.now(TZ).date(), extras=Extras(config.TOOLS_FILE))
     S.db = DB()
     S.agent = Agent(anthropic.AsyncAnthropic(), S.db, S.toolbox)
     S.stt = httpx.AsyncClient(timeout=60)

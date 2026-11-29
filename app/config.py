@@ -38,6 +38,8 @@ DEEPGRAM_LANGUAGE = _env("DEEPGRAM_LANGUAGE", "multi")  # "multi" handles Hindi 
 DATA_DIR = Path(_env("DATA_DIR", "./data")).resolve()
 UPLOAD_DIR = DATA_DIR / "uploads"
 DB_PATH = DATA_DIR / "assistant.db"
+# Optional extra tools, one HTTP call each (format: tools.example.yaml).
+TOOLS_FILE = Path(_env("TOOLS_FILE", str(DATA_DIR / "tools.yaml")))
 
 TIMEZONE = _env("TZ", "America/New_York")
 

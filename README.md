@@ -45,6 +45,21 @@ Voice has three engines, picked by which key is set:
 The microphone is opened on tap and released as soon as listening ends, including when the page is
 hidden or the phone is locked.
 
+## Adding your own tools
+
+The Grocy tools live in `app/tools.py` because they carry logic (finding the right product,
+converting units, building confirmation cards). Anything that is one HTTP call to another service
+needs no code: copy `tools.example.yaml` to `data/tools.yaml`, describe the call (name, description,
+method, url, parameters) and restart the container. The assistant then uses the tool whenever its
+description fits.
+
+- `GET` tools run straight away. Everything else shows a confirmation card first, unless the
+  entry says `confirm: false`. `DELETE` always asks.
+- `${NAME}` in a url or header is read from the environment, so keys stay in `.env`.
+- An entry with a mistake is skipped and reported in the log (`docker compose logs`); the rest load.
+- The file is trusted like the code: whoever can edit it decides what the assistant can reach.
+  Replies from these services are passed to the model, so only point it at services you trust.
+
 ## The page
 
 - **A dropped connection does not lose a turn.** The server finishes a turn on its own; if the

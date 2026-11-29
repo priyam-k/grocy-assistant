@@ -18,7 +18,7 @@ from . import config
 from .db import DB, Conversation
 from .grocy import GrocyError
 from .prompt import system_blocks
-from .tools import BY_NAME, Toolbox, ToolError
+from .tools import Toolbox, ToolError
 
 log = logging.getLogger("agent")
 Emit = Callable[[dict], Awaitable[None]]
@@ -253,7 +253,7 @@ class Agent:
         ask_call = next((u for u in tool_uses if u["name"] == "ask_user"), None)
 
         async def read(use: dict) -> None:
-            tool = BY_NAME[use["name"]]
+            tool = self.toolbox.by_name[use["name"]]
             await emit({"type": "tool", "label": tool.label})
             try:
                 data = await self.toolbox.read(use["name"], use["input"] or {})
@@ -266,12 +266,12 @@ class Agent:
                 log.exception("read tool %s failed", use["name"])
                 results[use["id"]] = result_block(use["id"], f"Tool failed: {type(e).__name__}: {e}", is_error=True)
 
-        known = [u for u in tool_uses if u["name"] in BY_NAME and isinstance(u["input"], dict)]
+        known = [u for u in tool_uses if u["name"] in self.toolbox.by_name and isinstance(u["input"], dict)]
         for use in tool_uses:
             if use not in known:
                 results[use["id"]] = result_block(use["id"], f"Unknown tool or invalid input: {use['name']}", is_error=True)
         widgets: dict[str, list[dict]] = {}
-        await asyncio.gather(*(read(u) for u in known if BY_NAME[u["name"]].kind == "read"))
+        await asyncio.gather(*(read(u) for u in known if self.toolbox.by_name[u["name"]].kind == "read"))
         for use in known:  # panels appear in the order the model asked for them
             for widget in widgets.get(use["id"], []):
                 await emit({"type": "item", "item": self.db.show(conv.id, {"t": "widget", **widget})})
@@ -279,7 +279,7 @@ class Agent:
         gated: list[dict] = []
         auto_rows: list[dict] = []
         for use in known:
-            tool = BY_NAME[use["name"]]
+            tool = self.toolbox.by_name[use["name"]]
             if tool.kind not in ("auto", "gated"):
                 continue
             if ask_call and tool.kind == "gated":
