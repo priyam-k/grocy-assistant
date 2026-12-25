@@ -52,6 +52,7 @@ function draw() {
     tiles.push(tile);
   }
   if (!tiles.length) tiles.push(el("p", "card-note", !lists.length ? "There are no shopping lists yet." : words.length ? "Nothing matches that search." : "No lists to show."));
+  closeMenu();
   $("lists-body").replaceChildren(...tiles);
   if (focusList !== null) $("lists-body").querySelector(`.add-item[data-list="${focusList}"] input`)?.focus({ preventScroll: true });
 }
@@ -102,23 +103,45 @@ function suggestions(typed) {
   return names.map((name) => [rank(name), name]).filter(([r]) => r >= 0 && r < 3).sort((a, b) => a[0] - b[0]).slice(0, 6).map(([, name]) => name);
 }
 
-// The box under each list: type an item, press Enter, type the next one. Matching products
-// are offered underneath; tap one, or pick it with the arrow keys and Enter.
+// One menu for the whole page, drawn over everything under (or, with no room, above) the box
+// being typed in. It lives outside the tiles so that a tile's edge cannot cut it off.
+const menu = el("div", "suggest-menu");
+menu.hidden = true;
+menu.setAttribute("role", "listbox");
+document.body.append(menu);
+let menuFor = null;  // the box the menu belongs to
+function placeMenu() {
+  if (menu.hidden || !menuFor) return;
+  const box = menuFor.closest(".add-item").getBoundingClientRect();
+  const view = window.visualViewport ? visualViewport.height : innerHeight;
+  const below = view - box.bottom - 8, above = box.top - 8, tall = Math.min(menu.scrollHeight + 2, 280);
+  const up = below < Math.min(tall, 190) && above > below;  // below unless it would be cramped
+  Object.assign(menu.style, {
+    left: box.left + "px", width: box.width + "px", maxHeight: Math.max(120, Math.min(280, up ? above : below)) + "px",
+    top: up ? "" : box.bottom + 4 + "px", bottom: up ? view - box.top + 4 + "px" : "",
+  });
+}
+function closeMenu() { menu.hidden = true; menuFor = null; }
+$("lists").addEventListener("scroll", placeMenu, { passive: true });
+window.addEventListener("resize", placeMenu);
+window.visualViewport?.addEventListener("resize", placeMenu);
+
+// The box under each list: type an item, press Enter, type the next one. Matching names drop
+// down underneath; tap one, or pick it with the arrow keys and Enter.
 function addBox(list) {
   const form = el("form", "add-item"), box = el("input");
   form.dataset.list = list.list_id;
   form.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   box.placeholder = "Add an item"; box.autocomplete = "off"; box.enterKeyHint = "done";
   box.setAttribute("aria-label", `Add an item to ${list.title}`);
-  const offers = el("div", "suggest");
-  offers.hidden = true;
-  form.append(box, offers);
+  form.append(box);
   let at = -1;  // which suggestion the arrow keys are on; -1 is what was typed
   const add = async (text) => {
     if (!text || box.disabled) return;
+    closeMenu();
     // Already on this list? Then nothing new is added: a ticked one is simply unticked.
     const same = list.items.find((i) => i.name.toLowerCase() === split(text).name.trim().toLowerCase());
-    if (same && !same.done) { toast(`${same.name} is already on this list.`); box.value = ""; offer(); return; }
+    if (same && !same.done) { toast(`${same.name} is already on this list.`); box.value = ""; return; }
     box.disabled = true;
     try {
       if (same) await post("/api/widget/tick", { kind: "shopping_list", id: same.id, done: false });
@@ -127,28 +150,38 @@ function addBox(list) {
       await loadLists();
     } catch (err) { box.disabled = false; toast(err.message); }
   };
-  const mark = () => [...offers.children].forEach((b, i) => b.classList.toggle("on", i === at));
+  const mark = () => [...menu.children].forEach((b, i) => {
+    b.classList.toggle("on", i === at);
+    if (i === at) b.scrollIntoView({ block: "nearest" });
+  });
   const offer = () => {
     const { count, name } = split(box.value);
     at = -1;
-    offers.replaceChildren(...suggestions(name).map((product) => {
+    menu.replaceChildren(...suggestions(name).map((product) => {
       const b = el("button", null, product);
       b.type = "button";
+      b.setAttribute("role", "option");
+      b.addEventListener("pointerdown", (e) => e.preventDefault());  // keep the cursor in the box
       b.addEventListener("click", () => add(count + product));
       return b;
     }));
-    offers.hidden = !offers.children.length;
+    menu.hidden = !menu.children.length;
+    menuFor = menu.hidden ? null : box;
+    placeMenu();
   };
   box.addEventListener("input", offer);
+  box.addEventListener("focus", () => { if (box.value.trim()) offer(); });
+  // A tap on a suggestion takes the cursor out of the box on some phones; wait for the tap to land.
+  box.addEventListener("blur", () => setTimeout(() => { if (menuFor === box && document.activeElement !== box) closeMenu(); }, 200));
   box.addEventListener("keydown", (e) => {
-    const n = offers.children.length;
+    const n = menuFor === box ? menu.children.length : 0;
     if (e.key === "ArrowDown" && n) { e.preventDefault(); at = (at + 1) % n; mark(); }
     else if (e.key === "ArrowUp" && n) { e.preventDefault(); at = at <= 0 ? -1 : at - 1; mark(); }
-    else if (e.key === "Escape") { offers.hidden = true; at = -1; }
+    else if (e.key === "Escape") closeMenu();
   });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (at >= 0 && offers.children[at]) offers.children[at].click(); else add(box.value.trim());
+    if (menuFor === box && at >= 0 && menu.children[at]) menu.children[at].click(); else add(box.value.trim());
   });
   return form;
 }
