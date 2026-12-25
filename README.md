@@ -31,8 +31,10 @@ Things worth knowing before changing it:
   old conversations drop their thinking blocks once and carry on.
 - **No deletes of master data.** The assistant can create and edit products, units, locations and
   stores, but cannot delete them.
-- **Shopping lists page.** `/lists` (in the menu) shows every shopping list in full with rows that
-  can be ticked; what is still to buy comes first.
+- **Shopping lists page.** `/lists` (in the menu) shows every shopping list as a tile with rows that
+  can be ticked. A search box finds items or lists, a switch shows what is still to buy, everything
+  or what is ticked, and one chip per list narrows the page to the lists picked. The choices are
+  remembered on the device.
 - **The overview stays.** Home's panels are not replaced by a conversation: they sit above it, one
   scroll up, and refresh after every reply.
 - **Addresses.** `/` is home (the overview, and where a new chat starts); every chat has its own

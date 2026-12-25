@@ -148,7 +148,23 @@ main.started #welcome { margin: 0; padding-bottom: 10px; }
 #chat { display: flex; flex-direction: column; gap: 14px; }
 #chat:empty { display: none; }
 .page h1 { font: 500 30px/1.15 var(--serif); letter-spacing: -.015em; margin: 0 0 6px; }
-#lists-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+/* The lists page is wider than a conversation, and its tiles pack into columns of their own
+   height (a short list does not leave a hole next to a long one). */
+#lists { padding-left: max(18px, calc((100% - 1120px) / 2)); padding-right: max(18px, calc((100% - 1120px) / 2)); }
+#lists-body { columns: 300px; column-gap: 14px; }
+#lists-body .widget { break-inside: avoid; margin-bottom: 14px; animation: none; }
+#lists-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.search { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.search:focus-within { border-color: var(--muted); }
+.search svg { width: 19px; height: 19px; flex: none; }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
+.search input::placeholder { color: var(--muted); }
+#lists-show { flex: 0 1 300px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips[hidden] { display: none; }
+.chip { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 15px; }
+.chip small { color: var(--muted); font-size: 13px; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); font-weight: 550; }
 #lists .widget .row { min-height: 50px; }
 #lists:not([hidden]) ~ #activity { display: none; }  /* "Thinking" belongs to the chat */
 #lists-open.active { background: var(--surface-2); font-weight: 550; }

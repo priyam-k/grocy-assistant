@@ -92,6 +92,14 @@
 
   <section id="lists" class="page" aria-label="Shopping lists" hidden>
     <h1>Shopping lists</h1>
+    <div id="lists-tools">
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="lists-search" type="search" placeholder="Search items or lists" autocomplete="off" enterkeyhint="search" aria-label="Search items or lists">
+      </label>
+      <div id="lists-show" class="seg" role="group" aria-label="Which items to show"></div>
+    </div>
+    <div id="lists-pick" class="chips" role="group" aria-label="Which lists to show"></div>
     <div id="lists-body"></div>
   </section>
 
