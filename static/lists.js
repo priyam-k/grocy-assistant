@@ -9,6 +9,7 @@ import { setMenu } from "./menu.js";
 const SHOW = [["open", "To buy"], ["all", "All"], ["done", "Ticked"]];
 const EMPTY = { open: "Nothing left to buy.", all: "Nothing on this list.", done: "Nothing ticked yet." };
 let lists = [];                              // as the server sent them
+let products = [];                           // product names, for suggestions while typing
 const prefs = { show: "open", only: [] };    // only: ids of the lists picked; none picked means all
 let focusList = null;                        // the list whose "add" box keeps the cursor after a redraw
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("lists") || "{}")); } catch { /* keep the defaults */ }
@@ -78,24 +79,76 @@ function removeButton(list, item) {
   return b;
 }
 
-// The box under each list: type an item, press Enter, type the next one.
+// "2 mi" -> { count: "2 ", name: "mi" }: a number in front is how many, not part of the name.
+function split(text) {
+  const m = text.match(/^(\d+(?:\.\d+)?\s*x?\s+)(.*)$/i);
+  return m ? { count: m[1], name: m[2] } : { count: "", name: text };
+}
+
+// Names that fit what is typed, whatever the capitals: Grocy's products plus everything that
+// is or was on a list. Names starting with it come first, then names with a word starting
+// with it, then names containing it.
+function suggestions(typed) {
+  const q = typed.trim().toLowerCase();
+  if (!q) return [];
+  const seen = new Set(), names = [];
+  for (const name of [...products, ...lists.flatMap((l) => l.items.map((i) => i.name))]) {
+    if (!seen.has(name.toLowerCase())) { seen.add(name.toLowerCase()); names.push(name); }
+  }
+  const rank = (name) => {
+    const n = name.toLowerCase();
+    return n === q ? -1 : n.startsWith(q) ? 0 : n.split(/[\s(/-]+/).some((w) => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : 3;
+  };
+  return names.map((name) => [rank(name), name]).filter(([r]) => r >= 0 && r < 3).sort((a, b) => a[0] - b[0]).slice(0, 6).map(([, name]) => name);
+}
+
+// The box under each list: type an item, press Enter, type the next one. Matching products
+// are offered underneath; tap one, or pick it with the arrow keys and Enter.
 function addBox(list) {
   const form = el("form", "add-item"), box = el("input");
   form.dataset.list = list.list_id;
   form.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   box.placeholder = "Add an item"; box.autocomplete = "off"; box.enterKeyHint = "done";
   box.setAttribute("aria-label", `Add an item to ${list.title}`);
-  form.append(box);
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const text = box.value.trim();
+  const offers = el("div", "suggest");
+  offers.hidden = true;
+  form.append(box, offers);
+  let at = -1;  // which suggestion the arrow keys are on; -1 is what was typed
+  const add = async (text) => {
     if (!text || box.disabled) return;
+    // Already on this list? Then nothing new is added: a ticked one is simply unticked.
+    const same = list.items.find((i) => i.name.toLowerCase() === split(text).name.trim().toLowerCase());
+    if (same && !same.done) { toast(`${same.name} is already on this list.`); box.value = ""; offer(); return; }
     box.disabled = true;
     try {
-      await post("/api/lists/add", { list_id: list.list_id, text });
+      if (same) await post("/api/widget/tick", { kind: "shopping_list", id: same.id, done: false });
+      else await post("/api/lists/add", { list_id: list.list_id, text });
       focusList = list.list_id;
       await loadLists();
     } catch (err) { box.disabled = false; toast(err.message); }
+  };
+  const mark = () => [...offers.children].forEach((b, i) => b.classList.toggle("on", i === at));
+  const offer = () => {
+    const { count, name } = split(box.value);
+    at = -1;
+    offers.replaceChildren(...suggestions(name).map((product) => {
+      const b = el("button", null, product);
+      b.type = "button";
+      b.addEventListener("click", () => add(count + product));
+      return b;
+    }));
+    offers.hidden = !offers.children.length;
+  };
+  box.addEventListener("input", offer);
+  box.addEventListener("keydown", (e) => {
+    const n = offers.children.length;
+    if (e.key === "ArrowDown" && n) { e.preventDefault(); at = (at + 1) % n; mark(); }
+    else if (e.key === "ArrowUp" && n) { e.preventDefault(); at = at <= 0 ? -1 : at - 1; mark(); }
+    else if (e.key === "Escape") { offers.hidden = true; at = -1; }
+  });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (at >= 0 && offers.children[at]) offers.children[at].click(); else add(box.value.trim());
   });
   return form;
 }
@@ -104,7 +157,8 @@ export async function loadLists() {
   try {
     const r = await fetch("/api/lists");
     if (!r.ok) throw new Error();
-    lists = (await r.json()).lists;
+    const data = await r.json();
+    lists = data.lists; products = data.products || [];
     draw();
   } catch {
     if (!lists.length) $("lists-body").replaceChildren(el("p", "card-note", "I couldn't load the lists just now."));

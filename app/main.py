@@ -27,7 +27,7 @@ from websockets.exceptions import InvalidStatus
 from . import config
 from .agent import Agent, Emit
 from .db import DB, Conversation
-from .grocy import Catalog, Grocy, GrocyError, actor_email, actor_key
+from .grocy import Catalog, Grocy, GrocyError, actor_email, actor_key, to_int
 from .extras import Extras
 from .tools import Toolbox, ToolError
 
@@ -346,7 +346,11 @@ async def shopping_lists(user: User = Depends(current_user)):
     """The shopping lists page: every list, empty ones too."""
     try:
         await S.catalog.refresh()
-        return {"lists": [await S.toolbox.widget("shopping_list", lid) for lid in sorted(S.catalog.lists)]}
+        return {
+            "lists": [await S.toolbox.widget("shopping_list", lid) for lid in sorted(S.catalog.lists)],
+            # For suggestions while typing into a list.
+            "products": sorted((p["name"].strip() for p in S.catalog.products.values() if to_int(p.get("active", 1))), key=str.lower),
+        }
     except GrocyError as e:
         raise HTTPException(502, f"I can't reach Grocy right now ({e}).")
 
