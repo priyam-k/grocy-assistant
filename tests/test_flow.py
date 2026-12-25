@@ -52,6 +52,9 @@ class FakeGrocy:
             **{name: list(rows.values()) for name, rows in self.rows.items()},
         }
         if m := re.fullmatch(r"/objects/(\w+)/(\d+)", path):
+            if request.method == "DELETE" and m[1] == "shopping_list":
+                del self.shopping[int(m[2])]
+                return ok()
             if request.method == "DELETE" and m[1] in self.rows:
                 del self.rows[m[1]][int(m[2])]
                 return ok()
@@ -456,3 +459,16 @@ def test_soniox_tokens_split_into_settled_and_unsettled_text():
     ]
     assert soniox_words(tokens) == ("Add pan", "eer to")
     assert soniox_words([]) == ("", "")
+
+
+def test_lists_page_adds_a_product_or_free_text_and_removes(world):
+    run(world.catalog.refresh())
+    act, result = run(world.toolbox.list_add(2, "2 milk"))
+    assert result["ok"] and act["args"]["product_id"] == 1 and act["args"]["amount"] == 2 and act["args"]["list_id"] == 2
+    act, result = run(world.toolbox.list_add(1, "Birthday candles"))
+    assert result["ok"] and act["args"]["product_id"] is None and act["args"]["note"] == "Birthday candles"
+    with pytest.raises(ToolError):
+        run(world.toolbox.list_add(1, "   "))
+    item_id = next(iter(world.fake.shopping))
+    act, result = run(world.toolbox.list_remove(item_id))
+    assert result["ok"] and item_id not in world.fake.shopping

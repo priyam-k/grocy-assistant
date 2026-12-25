@@ -34,7 +34,8 @@ Things worth knowing before changing it:
 - **Shopping lists page.** `/lists` (in the menu) shows every shopping list as a tile with rows that
   can be ticked. A search box finds items or lists, a switch shows what is still to buy, everything
   or what is ticked, and one chip per list narrows the page to the lists picked. The choices are
-  remembered on the device.
+  remembered on the device. Each list has an "Add an item" box ("milk" or "2 milk": a product when
+  the name matches one exactly, otherwise free text) and each row a ✕ that removes it.
 - **The overview stays.** Home's panels are not replaced by a conversation: they sit above it, one
   scroll up, and refresh after every reply.
 - **Addresses.** `/` is home (the overview, and where a new chat starts); every chat has its own

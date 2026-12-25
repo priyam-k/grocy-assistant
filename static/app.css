@@ -160,6 +160,14 @@ main.started #welcome { margin: 0; padding-bottom: 10px; }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
 .search input::placeholder { color: var(--muted); }
 #lists-show { flex: 0 1 300px; }
+.row-x { flex: none; width: 36px; height: 36px; margin: -4px -4px -4px 0; border-radius: 9px; display: grid; place-items: center; color: var(--muted); opacity: .5; }
+.row-x svg { width: 17px; height: 17px; }
+.row-x:hover, .row-x:active, .row-x:focus-visible { opacity: 1; background: var(--surface-2); color: var(--ink); }
+.add-item { display: flex; align-items: center; gap: 12px; margin: 0 6px 6px; padding: 0 12px; min-height: 46px; border-radius: 10px; color: var(--muted); }
+.add-item:focus-within { background: var(--surface-2); }
+.add-item svg { width: 20px; height: 20px; flex: none; }
+.add-item input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
+.add-item input::placeholder { color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips[hidden] { display: none; }
 .chip { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 15px; }

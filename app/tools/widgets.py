@@ -1,6 +1,7 @@
 """Live panels for the chat and the home screen, and the tappable question."""
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 from typing import Any
 
@@ -112,8 +113,30 @@ class Widgets(Base):
         }.get(kind, (None, None))
         if not name:
             raise ToolError("That cannot be ticked.")
+        return await self.change(name, inp)
+
+    async def change(self, name: str, inp: dict) -> tuple[dict, dict]:
+        """One direct change from the page, through the same plan and execute steps as the tools."""
         act = (await self.plan(name, inp))[0]
         return act, await self.execute(act)
+
+    async def list_add(self, list_id: Any, text: str) -> tuple[dict, dict]:
+        """Typed into a list on the lists page: "milk" or "2 milk". A product when the name
+        matches one exactly, otherwise a free-text item."""
+        text = " ".join(str(text).split())[:120]
+        if not text:
+            raise ToolError("Type what to add.")
+        by_name = {p["name"].strip().lower(): p for p in self.cat.products.values()}
+        amount, name = 1.0, text
+        counted = re.fullmatch(r"(\d+(?:\.\d+)?)\s*x?\s+(.+)", text, re.I)
+        if text.lower() not in by_name and counted:
+            amount, name = to_float(counted[1]) or 1.0, counted[2]
+        product = by_name.get(name.lower())
+        item = {"product_id": product["id"], "amount": amount} if product else {"note": name, "amount": amount}
+        return await self.change("add_to_shopping_list", {"list_id": list_id, "items": [item]})
+
+    async def list_remove(self, item_id: int) -> tuple[dict, dict]:
+        return await self.change("remove_from_shopping_list", {"item_ids": [item_id]})
 
     async def r_show_widget(self, inp: dict) -> Any:
         kind = str(inp.get("kind"))

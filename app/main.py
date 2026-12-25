@@ -376,12 +376,11 @@ class TickBody(BaseModel):
     done: bool
 
 
-@app.post("/api/widget/tick")
-async def widget_tick(body: TickBody, user: User = Depends(current_user)):
-    """Ticking a row on a panel: a shopping list item, a task or a planned meal."""
+async def direct(user: User, change) -> dict:
+    """A change made on the page itself (a tick, an item added or removed), recorded like any other."""
     act_as(user)
     try:
-        act, result = await S.toolbox.tick(body.kind, body.id, body.done)
+        act, result = await change
     except ToolError as e:
         raise HTTPException(409, str(e))
     except GrocyError as e:
@@ -389,7 +388,32 @@ async def widget_tick(body: TickBody, user: User = Depends(current_user)):
     S.db.audit(user.email, None, act["title"], act["detail"], result)
     if not result.get("ok"):
         raise HTTPException(502, "That could not be saved.")
-    return {"ok": True}
+    return {"ok": True, "title": act["title"]}
+
+
+@app.post("/api/widget/tick")
+async def widget_tick(body: TickBody, user: User = Depends(current_user)):
+    """Ticking a row on a panel: a shopping list item, a task or a planned meal."""
+    return await direct(user, S.toolbox.tick(body.kind, body.id, body.done))
+
+
+class ListAddBody(BaseModel):
+    list_id: int
+    text: str
+
+
+class ListRemoveBody(BaseModel):
+    id: int
+
+
+@app.post("/api/lists/add")
+async def lists_add(body: ListAddBody, user: User = Depends(current_user)):
+    return await direct(user, S.toolbox.list_add(body.list_id, body.text))
+
+
+@app.post("/api/lists/remove")
+async def lists_remove(body: ListRemoveBody, user: User = Depends(current_user)):
+    return await direct(user, S.toolbox.list_remove(body.id))
 
 
 @app.post("/api/transcribe")
