@@ -14,7 +14,7 @@ from typing import Any, Awaitable, Callable
 
 import anthropic
 
-from . import config
+from . import config, web
 from .db import DB, Conversation
 from .grocy import GrocyError
 from .prompt import system_blocks
@@ -29,7 +29,8 @@ NOT_CONFIRMED = "Not done. The user did not confirm this; they replied instead. 
 def serialize(block: Any) -> dict:
     """An assistant content block as the plain dict we store and send back unchanged."""
     if block.type == "text":
-        return {"type": "text", "text": block.text}
+        cited = [c if isinstance(c, dict) else c.model_dump(mode="json", exclude_none=True) for c in getattr(block, "citations", None) or []]
+        return {"type": "text", "text": block.text, **({"citations": cited} if cited else {})}
     if block.type == "tool_use":
         return {"type": "tool_use", "id": block.id, "name": block.name, "input": block.input}
     if block.type == "thinking":
@@ -103,7 +104,7 @@ class Agent:
 
     def specs(self) -> list[dict]:
         if self._specs is None:
-            self._specs = [t.spec() for t in self.toolbox.enabled()]
+            self._specs = [t.spec() for t in self.toolbox.enabled()] + web.specs()
         return self._specs
 
     # -------------------------------------------------------- entry points
@@ -116,6 +117,7 @@ class Agent:
         if conv.notes:
             blocks = [{"type": "text", "text": "\n".join(conv.notes)}] + blocks
             conv.notes = []
+        conv.messages = web.drop_unanswered(conv.messages)
         conv.messages.append({"role": "user", "content": content + blocks})
         self.db.save(conv)
         await self._loop(conv, emit, new_turn=True)
@@ -193,12 +195,15 @@ class Agent:
 
             self.db.record_usage(conv.user, config.CLAUDE_MODEL, message.usage, new_turn)
             new_turn = False
+            blocks = [serialize(b) for b in message.content]
+            pages = web.sources(blocks)
+            if pages and message.stop_reason != "refusal":
+                await emit({"type": "sources", "sources": pages})
             await emit({"type": "text_end"})
 
             if message.stop_reason == "refusal":
                 await emit({"type": "error", "message": "I can't help with that one. Try asking in a different way."})
                 return
-            blocks = [serialize(b) for b in message.content]
             tool_uses = [b for b in blocks if b["type"] == "tool_use"]
             if message.stop_reason == "max_tokens" and tool_uses:
                 await emit({"type": "error", "message": "That was too much to handle at once. Please send it in smaller parts."})
@@ -207,11 +212,13 @@ class Agent:
                 return
 
             conv.messages.append({"role": "assistant", "content": blocks})
-            text = "".join(b["text"] for b in blocks if b["type"] == "text").strip()
+            text = web.said(blocks)
             if text:
-                self.db.show(conv.id, {"t": "assistant", "text": text})
+                self.db.show(conv.id, {"t": "assistant", "text": text, **({"sources": pages} if pages else {})})
             if not tool_uses:
                 self.db.save(conv)
+                if message.stop_reason == "pause_turn":
+                    continue  # a long web lookup; sending the history back as it is resumes it
                 return
 
             if await self._run_tools(conv, tool_uses, emit):
@@ -229,9 +236,18 @@ class Agent:
                 cache_control={"type": "ephemeral"},
                 output_config={"effort": config.CLAUDE_EFFORT},
             ) as stream:
+                spoken = gap = False
                 async for event in stream:
                     if event.type == "text":
+                        if gap and event.text.strip():  # same paragraphs as web.said()
+                            gap = False
+                            if spoken:
+                                await emit({"type": "text", "text": "\n\n"})
+                        spoken = spoken or bool(event.text.strip())
                         await emit({"type": "text", "text": event.text})
+                    elif event.type == "content_block_start" and event.content_block.type == "server_tool_use":
+                        gap = True
+                        await emit({"type": "tool", "label": web.LABELS.get(event.content_block.name, "Looking that up")})
                 return await stream.get_final_message()
         except anthropic.BadRequestError as e:
             # Thinking blocks are bound to the exact prompt and tool list that produced them.

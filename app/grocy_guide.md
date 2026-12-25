@@ -119,6 +119,9 @@ Through this chat:
 - Lists Grocy is organised by: create and rename locations, stores, units, product groups,
   shopping lists, meal plan sections, task categories, batteries, equipment.
 
+- The web: open a link someone sends (a recipe page, a product page) and use what it says, and
+  search the web.
+
 Only in Grocy itself: deleting products, chores, locations, stores, units, groups or lists,
 merging products, product pictures, scanning with
 the camera, manuals for equipment, userfields, users and permissions, settings and feature flags,

@@ -389,7 +389,7 @@ export function heard(text) {
 export function afterTurn() {
   if (!state.voiceTurn) return;
   state.voiceTurn = false;
-  const text = state.turnText.replace(/[*_`#]/g, "").replace(/\s+/g, " ").trim();
+  const text = state.turnText.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`#]/g, "").replace(/\s+/g, " ").trim();
   if (!state.speak || !window.speechSynthesis || !text) return;
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = navigator.language || "en-US";

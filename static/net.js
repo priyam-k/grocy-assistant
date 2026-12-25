@@ -1,6 +1,6 @@
 // Talking to the server: sending a turn, reading its events, recovering after a dropped connection.
 import { buzz, input, markdown, scrollDown, setActivity, sleep, state, toast } from "./core.js";
-import { RELOAD, showAssistant, showCard, showError, showItem, showUser } from "./render.js";
+import { RELOAD, addSources, showAssistant, showCard, showError, showItem, showUser } from "./render.js";
 import { refreshWidgets } from "./widgets.js";
 import { renderPreviews } from "./photos.js";
 import { afterTurn } from "./voice.js";
@@ -35,6 +35,8 @@ function onEvent(e) {
     state.turnText += e.text;
     state.liveBubble.innerHTML = markdown(state.liveBubble.raw);
     scrollDown();
+  } else if (e.type === "sources") {
+    if (state.liveBubble) addSources(state.liveBubble, e.sources);
   } else if (e.type === "text_end") {
     if (state.liveBubble && !state.liveBubble.raw.trim()) state.liveBubble.remove();
     state.liveBubble = null;

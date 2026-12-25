@@ -35,12 +35,28 @@ export function showUser(item) {
   return nodes;
 }
 
-export function showAssistant(text) {
+export function showAssistant(text, sources) {
   hideWelcome();
   const bubble = el("div", "msg assistant");
   bubble.innerHTML = markdown(text);
+  addSources(bubble, sources);
   chat.append(bubble);
   return bubble;
+}
+
+// The web pages an answer rests on, as small links under it.
+export function addSources(bubble, sources) {
+  if (!sources?.length) return;
+  const row = el("div", "sources");
+  for (const { url, title } of sources) {
+    let site;
+    try { site = new URL(url); } catch { continue; }
+    if (!/^https?:$/.test(site.protocol)) continue;
+    const a = el("a", null, site.hostname.replace(/^www\./, ""));
+    a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.title = title || url;
+    row.append(a);
+  }
+  bubble.append(row);
 }
 
 // action: optional {label, run} button under the message.
@@ -157,7 +173,7 @@ function showAsk(item) {
 export function showItem(item) {
   if (item.t === "widget") return showWidget(item);
   if (item.t === "user") showUser(item);
-  else if (item.t === "assistant") showAssistant(item.text);
+  else if (item.t === "assistant") showAssistant(item.text, item.sources);
   else if (item.t === "card") showCard(item);
   else if (item.t === "ask") showAsk(item);
 }

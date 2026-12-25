@@ -17,6 +17,7 @@ from urllib.parse import quote
 import httpx
 import yaml
 
+from . import web
 from .tools import BY_NAME, Tool, ToolError, action
 
 log = logging.getLogger("extras")
@@ -44,7 +45,7 @@ class Extra:
         self.name = str(raw.get("name", ""))
         if not NAME.fullmatch(self.name):
             raise ValueError(f"{self.name!r}: name must be lower case letters, digits and underscores")
-        if self.name in BY_NAME:
+        if self.name in BY_NAME or self.name in web.LABELS:
             raise ValueError(f"{self.name}: a built-in tool already has this name")
         description = str(raw.get("description", "")).strip()
         if not description:

@@ -22,6 +22,8 @@ GROCY_API_KEY = _env("GROCY_API_KEY")
 CLAUDE_MODEL = _env("CLAUDE_MODEL", "claude-sonnet-5-5")
 CLAUDE_EFFORT = _env("CLAUDE_EFFORT", "medium")
 CLAUDE_MAX_TOKENS = _int("CLAUDE_MAX_TOKENS", 16000)
+# Reading links and searching the web (Anthropic's own tools; a search costs about 1 cent).
+WEB_ACCESS = _env("WEB_ACCESS", "1") != "0"
 
 # Speech-to-text: any OpenAI-compatible /audio/transcriptions endpoint.
 # Leave STT_API_KEY empty to fall back to the phone's built-in recognition.

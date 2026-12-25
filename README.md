@@ -65,6 +65,13 @@ between three buttons: ✕ discards, ■ stops and leaves the words in the box t
 The microphone is opened on tap and released as soon as listening ends, including when the page is
 hidden or the phone is locked.
 
+## Links and web search
+
+The assistant can open a link from a message and search the web, using the web tools Anthropic runs
+(`app/web.py`); nothing is fetched from this server. Opening a page costs only its tokens (capped at
+15,000 a page), a search about 1 cent. The pages used are shown as links under the reply. Pages that need
+JavaScript or a sign-in, or that refuse robots, cannot be read. `WEB_ACCESS=0` turns both off.
+
 ## Adding your own tools
 
 The Grocy tools live in `app/tools/` because they carry logic (finding the right product,

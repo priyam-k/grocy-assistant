@@ -472,3 +472,36 @@ def test_lists_page_adds_a_product_or_free_text_and_removes(world):
     item_id = next(iter(world.fake.shopping))
     act, result = run(world.toolbox.list_remove(item_id))
     assert result["ok"] and item_id not in world.fake.shopping
+
+
+class Block(SimpleNamespace):
+    """A reply block the agent stores through model_dump, as the SDK's are."""
+
+    def model_dump(self, **_):
+        return dict(vars(self))
+
+
+def test_web_results_give_sources_and_an_abandoned_web_call_is_dropped(world):
+    page = Block(type="web_fetch_tool_result", tool_use_id="s1", content={"type": "web_fetch_result", "url": "https://food.example/dal", "content": {"type": "document", "title": "Dal"}})
+    first = [text("Let me look."), Block(type="server_tool_use", id="s1", name="web_fetch", input={"url": "https://food.example/dal"}), page, text("It is a dal recipe.")]
+    # A web call next to one of our gated tools does not run until that tool has answered.
+    second = [Block(type="server_tool_use", id="s2", name="web_search", input={"query": "x"}), tool("t1", "consume_products", {"items": [{"product_id": 2, "amount": 1}]})]
+    client, agent, conv, events, emit = make(world, [first, second, [text("Okay.")]])
+
+    run(agent.user_turn(conv, user("https://food.example/dal"), emit))
+    assert {"type": "sources", "sources": [{"url": "https://food.example/dal", "title": "Dal"}]} in events
+    shown = [i for i in world.db.shown(conv.id) if i["t"] == "assistant"][-1]
+    assert shown["text"] == "Let me look.\n\nIt is a dal recipe." and shown["sources"][0]["title"] == "Dal"
+
+    run(agent.user_turn(conv, user("used an egg"), emit))
+    assert conv.pending
+    run(agent.user_turn(conv, user("never mind"), emit))
+    kinds = [b.get("id") for m in client.requests[-1] for b in m["content"] if b["type"] == "server_tool_use"]
+    assert kinds == ["s1"]  # s2 never ran, so it is gone; s1 stays with its result
+
+
+def test_an_answer_that_starts_after_a_search_is_not_broken_up():
+    from app import web
+
+    blocks = [{"type": "server_tool_use", "id": "s"}, {"type": "web_search_tool_result", "tool_use_id": "s", "content": []}, {"type": "text", "text": "It keeps "}, {"type": "text", "text": "3 to 5 days."}]
+    assert web.said(blocks) == "It keeps 3 to 5 days."
