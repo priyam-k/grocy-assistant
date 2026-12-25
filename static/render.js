@@ -1,9 +1,10 @@
 // Draws what is in a conversation: messages, errors, confirmation cards and questions.
-import { $, el, input, markdown, scrollDown, state, thread } from "./core.js";
+import { chat, el, input, markdown, scrollDown, state, thread } from "./core.js";
 import { showWidget } from "./widgets.js";
 import { confirmCard, send, undoCard } from "./net.js";
 
-export function hideWelcome() { $("welcome").hidden = true; }
+// The first thing in a conversation moves the overview out of the centre, to sit above it.
+export function hideWelcome() { thread.classList.add("started"); }
 
 export function showUser(item) {
   hideWelcome();
@@ -16,7 +17,7 @@ export function showUser(item) {
       img.alt = "Photo";
       row.append(img);
     }
-    thread.append(row);
+    chat.append(row);
     nodes.push(row);
   }
   if (item.text) {
@@ -27,7 +28,7 @@ export function showUser(item) {
       bubble.append(tag);
     }
     bubble.append(document.createTextNode(item.text));
-    thread.append(bubble);
+    chat.append(bubble);
     nodes.push(bubble);
   }
   scrollDown(true);
@@ -38,7 +39,7 @@ export function showAssistant(text) {
   hideWelcome();
   const bubble = el("div", "msg assistant");
   bubble.innerHTML = markdown(text);
-  thread.append(bubble);
+  chat.append(bubble);
   return bubble;
 }
 
@@ -51,7 +52,7 @@ export function showError(message, action) {
     b.addEventListener("click", () => { box.remove(); action.run(); });
     box.append(b);
   }
-  thread.append(box);
+  chat.append(box);
   scrollDown(true);
 }
 
@@ -63,7 +64,7 @@ const BADGE = { add: "+", new: "+", remove: "−", open: "○", edit: "✎", lis
 export function showCard(item) {
   hideWelcome();
   let card = document.querySelector(`.card[data-id="${item.id}"]`);
-  if (!card) { card = el("div"); card.dataset.id = item.id; thread.append(card); }
+  if (!card) { card = el("div"); card.dataset.id = item.id; chat.append(card); }
   card.className = `card ${item.state}${item.auto ? " auto" : ""}${item.undone ? " undone" : ""}`;
   card.replaceChildren();
   const pending = item.state === "pending";
@@ -140,7 +141,7 @@ function showAsk(item) {
   let box = document.querySelector(`.ask[data-id="${item.id}"]`);
   if (!box) {
     if (item.question) showAssistant(item.question);
-    box = el("div", "ask"); box.dataset.id = item.id; thread.append(box);
+    box = el("div", "ask"); box.dataset.id = item.id; chat.append(box);
   }
   box.replaceChildren();
   if (item.answered) { box.remove(); return; }

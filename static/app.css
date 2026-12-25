@@ -133,15 +133,25 @@ header { display: none; align-items: center; gap: 4px; padding: calc(6px + env(s
 header .title { cursor: pointer; flex: 1; font-family: var(--serif); font-size: 20px; font-weight: 600; }
 header .avatar { margin-right: 6px; }
 
-main, #activity, footer { zoom: var(--zoom); }
-main {
+main, .page, #activity, footer { zoom: var(--zoom); }
+main, .page {
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
   display: flex; flex-direction: column; gap: 14px;
   padding: 28px max(18px, calc((100% - var(--col)) / 2)) 24px;
 }
-main > * { flex-shrink: 0; }
+main > *, .page > * { flex-shrink: 0; }
+main[hidden], .page[hidden], footer[hidden] { display: none; }
 
 #welcome { margin: auto 0; padding-bottom: 6vh; }
+/* Once a conversation has started the overview sits above it instead of in the centre. */
+main.started #welcome { margin: 0; padding-bottom: 10px; }
+#chat { display: flex; flex-direction: column; gap: 14px; }
+#chat:empty { display: none; }
+.page h1 { font: 500 30px/1.15 var(--serif); letter-spacing: -.015em; margin: 0 0 6px; }
+#lists-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+#lists .widget .row { min-height: 50px; }
+#lists:not([hidden]) ~ #activity { display: none; }  /* "Thinking" belongs to the chat */
+#lists-open.active { background: var(--surface-2); font-weight: 550; }
 #welcome h1 { font: 500 34px/1.15 var(--serif); letter-spacing: -.015em; margin: 0 0 10px; }
 #welcome p { color: var(--muted); margin: 0 0 24px; max-width: 30em; }
 .quick { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -324,8 +334,8 @@ body.menu-open #scrim { opacity: 1; pointer-events: auto; }
   body.menu-open #sidebar, body.dragging #sidebar { box-shadow: 0 0 40px rgba(0, 0, 0, .25); }
   body.menu-open #sidebar { transform: none; }
   body.dragging #sidebar, body.dragging #scrim { transition: none; }
-  main { touch-action: pan-y; }
-  main { padding-top: 12px; }
+  main, .page { touch-action: pan-y; }
+  main, .page { padding-top: 12px; }
   #welcome h1 { font-size: 30px; }
 }
 @media (min-width: 861px) { #scrim { display: none !important; } }

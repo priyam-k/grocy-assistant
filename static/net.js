@@ -1,5 +1,5 @@
 // Talking to the server: sending a turn, reading its events, recovering after a dropped connection.
-import { $, buzz, input, markdown, scrollDown, setActivity, sleep, state, toast } from "./core.js";
+import { buzz, input, markdown, scrollDown, setActivity, sleep, state, toast } from "./core.js";
 import { RELOAD, showAssistant, showCard, showError, showItem, showUser } from "./render.js";
 import { refreshWidgets } from "./widgets.js";
 import { renderPreviews } from "./photos.js";
@@ -55,7 +55,6 @@ function onEvent(e) {
 export function renderConversation(chat) {
   clearThread();
   state.conversation = chat.id;
-  $("welcome").hidden = chat.items.length > 0;
   chat.items.forEach(showItem);
   scrollDown(true);
 }

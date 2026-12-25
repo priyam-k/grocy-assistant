@@ -36,6 +36,9 @@
   <button id="new-chat" class="side-row strong" type="button">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New chat
   </button>
+  <button id="lists-open" class="side-row" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2.5 10h10L20 8H6.5M9 19.5h.01M16 19.5h.01"/></svg>Shopping lists
+  </button>
   <nav id="history" aria-label="Past chats"></nav>
   <div class="side-foot">
     <button id="look-open" class="side-row" type="button">
@@ -84,7 +87,13 @@
       </div>
       <div id="home"></div>
     </section>
+    <div id="chat"></div>
   </main>
+
+  <section id="lists" class="page" aria-label="Shopping lists" hidden>
+    <h1>Shopping lists</h1>
+    <div id="lists-body"></div>
+  </section>
 
   <div id="activity" hidden><span class="pulse"></span><span id="activity-label">Thinking</span></div>
 

@@ -341,6 +341,16 @@ async def undo(body: UndoBody, user: User = Depends(current_user)):
     return {"card": card, "failed": failed}
 
 
+@app.get("/api/lists")
+async def shopping_lists(user: User = Depends(current_user)):
+    """The shopping lists page: every list, empty ones too."""
+    try:
+        await S.catalog.refresh()
+        return {"lists": [await S.toolbox.widget("shopping_list", lid) for lid in sorted(S.catalog.lists)]}
+    except GrocyError as e:
+        raise HTTPException(502, f"I can't reach Grocy right now ({e}).")
+
+
 @app.get("/api/overview")
 async def overview(user: User = Depends(current_user)):
     """What the home screen shows."""
@@ -598,8 +608,9 @@ class Versioned(StaticFiles):
         return response
 
 
-# "/" is home; "/c/<id>" is one chat. Both serve the same page, which reads the address.
+# "/" is home, "/c/<id>" is one chat, "/lists" the shopping lists. All serve the same page, which reads the address.
 @app.get("/")
+@app.get("/lists")
 @app.get("/c/{chat_id}")
 async def index(user: User = Depends(current_user)):
     return HTMLResponse(INDEX_HTML, headers={"Cache-Control": "no-store"})

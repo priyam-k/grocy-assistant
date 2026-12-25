@@ -1,5 +1,5 @@
 // Entry point: loads the other parts, starts the page, and refreshes it when it comes back into view.
-import { $, input, state, thread, toast } from "./core.js";
+import { $, input, setView, state, thread, toast } from "./core.js";
 import { RELOAD, showError } from "./render.js";
 import { loadHome } from "./widgets.js";
 import { catchUp } from "./net.js";
@@ -7,6 +7,7 @@ import { autosize, refreshComposer } from "./composer.js";
 import { phone, setMenu } from "./menu.js";
 import { refreshHistory, renderHistory, route, setUrl } from "./chats.js";
 import "./photos.js";
+import "./lists.js";
 import "./voice.js";
 import "./look.js";
 
@@ -44,12 +45,16 @@ let hiddenAt = 0;
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   const away = hiddenAt ? Date.now() - hiddenAt : 0;
-  if (state.busy || away < 5 * 60e3) return;
+  if (state.busy || away < 5 * 60e3 || state.view !== "chat") return;
   if (away > 6 * 3600e3 && !input.value.trim() && !state.images.length) { location.href = "/"; return; }
   refreshHistory();
   if (state.conversation) catchUp(); else loadHome();
 });
 // Back and forward. Mid-reply the page stays on the chat that is being answered.
-window.addEventListener("popstate", () => { if (state.busy) setUrl(state.conversation); else route(); });
+window.addEventListener("popstate", () => {
+  if (!state.busy || location.pathname === "/lists") return route();
+  setUrl(state.conversation);
+  setView("chat");
+});
 window.addEventListener("online", () => { if (state.conversation && thread.querySelector(".msg.error")) { thread.querySelectorAll(".msg.error").forEach((n) => n.remove()); catchUp(); } });
 window.addEventListener("offline", () => toast("You're offline. I'll be here when the internet is back.", 5000));

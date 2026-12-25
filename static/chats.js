@@ -1,5 +1,6 @@
 // The list of past chats: open, rename, delete, start a new one (which is also "home").
-import { $, el, input, state, thread, toast } from "./core.js";
+import { $, el, input, scrollDown, setView, state, thread, toast } from "./core.js";
+import { showLists } from "./lists.js";
 import { loadHome } from "./widgets.js";
 import { catchUp, renderConversation, send } from "./net.js";
 import { autosize, refreshComposer } from "./composer.js";
@@ -7,7 +8,8 @@ import { phone, setMenu } from "./menu.js";
 
 export function clearThread() {
   state.pendingCard = null;
-  [...thread.children].forEach((n) => n.id !== "welcome" && n.remove());
+  $("chat").replaceChildren();
+  thread.classList.remove("started");
 }
 
 function dayLabel(seconds) {
@@ -97,7 +99,6 @@ async function deleteChat(chat) {
     setUrl(null, true);
     state.conversation = null;
     clearThread();
-    $("welcome").hidden = false;
     loadHome();
   }
   renderHistory(state.history);
@@ -113,22 +114,32 @@ export async function refreshHistory() {
 
 // Every chat has its own address, /c/<id>; home is /. Refreshing therefore stays where you
 // are, and the back button moves between the chats you looked at.
-export function setUrl(id, replace) {
-  const url = id ? `/c/${id}` : "/";
+export function go(url, replace) {
   if (location.pathname !== url) history[replace ? "replaceState" : "pushState"](null, "", url);
 }
+export const setUrl = (id, replace) => go(id ? `/c/${id}` : "/", replace);
 
-// Show what the address says: a chat, or home.
+// Show what the address says: the shopping lists, a chat, or home.
 export async function route() {
+  if (location.pathname === "/lists") return showLists(true);
   const id = location.pathname.match(/^\/c\/(\w+)$/)?.[1];
   if (!id) newChat(true);
   else if (id !== state.conversation) await openConversation(id, true);
+  else setView("chat");
+}
+
+// Mid-reply the conversation cannot change, but the lists page can still be left for it.
+function backToChat() {
+  setView("chat");
+  setUrl(state.conversation);
+  scrollDown(true);
 }
 
 // fromUrl: the address already names this chat, so it is not added to the history again.
 async function openConversation(id, fromUrl) {
-  if (state.busy) return;
   setMenu(false);
+  if (state.busy) return backToChat();
+  setView("chat");
   try {
     const r = await fetch(`/api/conversations/${id}`);
     if (!r.ok) throw new Error();
@@ -136,6 +147,7 @@ async function openConversation(id, fromUrl) {
     renderConversation(chat);
     renderHistory(state.history);
     if (!fromUrl) setUrl(id);
+    loadHome();
     if (chat.busy) catchUp();
   } catch {
     toast("I couldn't open that chat.");
@@ -144,12 +156,12 @@ async function openConversation(id, fromUrl) {
 }
 
 function newChat(fromUrl) {
-  if (state.busy) return;
   setMenu(false);
+  if (state.busy) return backToChat();
+  setView("chat");
   if (!fromUrl) setUrl(null);
   state.conversation = null;
   clearThread();
-  $("welcome").hidden = false;
   thread.scrollTop = 0;
   state.atBottom = true; $("jump").hidden = true;
   renderHistory(state.history);

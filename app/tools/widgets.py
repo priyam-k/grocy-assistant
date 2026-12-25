@@ -47,6 +47,7 @@ class Widgets(Base):
                 amount = self.cat.amount(pid, r["amount"]) if pid else (fmt_num(r["amount"]) if to_float(r["amount"]) != 1 else "")
                 detail = " · ".join(x for x in (amount, r.get("note") if pid else "") if x)
                 items.append({"id": to_int(r["id"]), "name": self.cat.product_name(pid) if pid else (r.get("note") or "(empty)"), "detail": detail, "done": bool(to_int(r.get("done")))})
+            items.sort(key=lambda i: i["done"])  # still to buy first, ticked ones after (order otherwise kept)
             return {"kind": kind, "list_id": lid, "title": self.cat.lists.get(lid, {}).get("name") or "Shopping list", "items": items, "empty": "Nothing on this list."}
         if kind == "tasks":
             if not self.cat.feature("FEATURE_FLAG_TASKS"):

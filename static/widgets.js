@@ -1,11 +1,11 @@
 // Live panels: a shopping list, tasks, the meal plan (rows can be ticked) or what needs
 // attention. The server sends {kind, title, items, empty}; ticking a row saves straight away.
-import { $, buzz, el, scrollDown, thread, toast } from "./core.js";
+import { $, buzz, chat, el, scrollDown, toast } from "./core.js";
 import { hideWelcome } from "./render.js";
 
 const TICKABLE = new Set(["shopping_list", "tasks", "meal_plan"]);
 
-function fillWidget(card, data) {
+export function fillWidget(card, data) {
   card.classList.remove("loading");
   card.replaceChildren();
   const tickable = TICKABLE.has(data.kind);
@@ -68,19 +68,19 @@ export function showWidget(item) {
   const card = el("div", "card widget loading");
   card.dataset.kind = item.kind;
   if (item.list_id) card.dataset.list = item.list_id;
-  thread.append(card);
+  chat.append(card);
   loadWidget(card).then(() => scrollDown());
   scrollDown();
 }
 
 // Panels in the chat show live data, so bring them up to date after anything changes.
 export function refreshWidgets() {
-  thread.querySelectorAll(":scope > .widget").forEach(loadWidget);
+  chat.querySelectorAll(":scope > .widget").forEach(loadWidget);
+  loadHome();  // the overview above the conversation shows the same data
 }
 
 // Home screen: the overview panels under the greeting.
 export async function loadHome() {
-  if ($("welcome").hidden) return;
   try {
     const r = await fetch("/api/overview");
     if (!r.ok) throw new Error();
@@ -90,5 +90,6 @@ export async function loadHome() {
       return card;
     });
     $("home").replaceChildren(...cards);
+    scrollDown();  // the overview is above the conversation; keep the end of the chat in view
   } catch { /* the overview is a convenience; the chat still works without it */ }
 }

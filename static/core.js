@@ -1,11 +1,13 @@
 // Shared by every part of the page: element lookup, the page state, small helpers, safe markdown.
 
 export const $ = (id) => document.getElementById(id);
-export const thread = $("thread"), input = $("input"), activity = $("activity");
+// thread is the scrolling area: the overview on top (#welcome), the conversation below (chat).
+export const thread = $("thread"), chat = $("chat"), input = $("input"), activity = $("activity");
 
 export const state = {
   conversation: null,   // id of the current conversation
   busy: false,
+  view: "chat",         // "chat" or "lists"
   images: [],           // {blob, url} waiting to be sent
   stt: "browser",
   pendingCard: null,    // the confirm card waiting for a tap, if any
@@ -33,6 +35,23 @@ export function toast(message, ms = 3200) {
   t.hidden = false;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.hidden = true), ms);
+}
+
+// The conversation is always at least one screen tall. Scrolled to its end, a short chat
+// therefore fills the view and the overview sits just above it, one scroll away.
+function fitChat() {
+  const style = getComputedStyle(thread);
+  chat.style.minHeight = Math.max(0, thread.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) + "px";
+}
+new ResizeObserver(fitChat).observe(thread);
+
+// Which page is showing: the chat (with its message box) or the shopping lists.
+export function setView(view) {
+  state.view = view;
+  thread.hidden = document.querySelector("footer").hidden = view !== "chat";
+  $("lists").hidden = view !== "lists";
+  $("lists-open").classList.toggle("active", view === "lists");
+  if (view === "chat") fitChat();
 }
 
 // Follow new content only while the person is at the end; if they scrolled up to read, stay put.
